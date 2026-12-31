@@ -5,7 +5,9 @@
  * did: through the patient tracker, which keeps the time columns and the appointment in step,
  * creating the arrival encounter when the new status is a check-in today and the tracker has
  * no encounter yet. The appointment is read locked inside the transaction, so a reschedule
- * made meanwhile can't leave the tracker and the encounter on the old date.
+ * made meanwhile can't leave the tracker and the encounter on the old date; and a board that
+ * still shows the date it was on before that reschedule is refused, so its change does not
+ * land on the new date.
  *
  * @package   OpenEMR
  * @link      https://www.open-emr.org
@@ -36,13 +38,16 @@ final readonly class FlowBoardChange
     }
 
     /**
-     * @param ?string $status the new status, or null to keep it
-     * @param ?string $room   the new room ('' for none), or null to keep it
+     * @param ?string $status    the new status, or null to keep it
+     * @param ?string $room      the new room ('' for none), or null to keep it
+     * @param ?string $shownDate the date (Y-m-d) the board showed the appointment on, or null
+     *                           when the caller didn't say; an appointment since moved to
+     *                           another date is not changed
      */
-    public function apply(int $eventId, ?string $status, ?string $room, string $user): FlowBoardChangeResult
+    public function apply(int $eventId, ?string $status, ?string $room, string $user, ?string $shownDate = null): FlowBoardChangeResult
     {
         try {
-            return $this->store->atomically(fn(): FlowBoardChangeResult => $this->change($eventId, $status, $room, $user));
+            return $this->store->atomically(fn(): FlowBoardChangeResult => $this->change($eventId, $status, $room, $user, $shownDate));
         } catch (FlowBoardSaveRefused) {
             // Thrown only so the transaction rolls back the arrival encounter made for the
             // refused save; the transaction rolls back only when an exception leaves it.
@@ -53,7 +58,7 @@ final readonly class FlowBoardChange
     /**
      * The change itself, inside the transaction.
      */
-    private function change(int $eventId, ?string $status, ?string $room, string $user): FlowBoardChangeResult
+    private function change(int $eventId, ?string $status, ?string $room, string $user, ?string $shownDate): FlowBoardChangeResult
     {
         $appointment = $this->store->appointment($eventId);
         if ($appointment === null) {
@@ -61,6 +66,11 @@ final readonly class FlowBoardChange
         }
         if ($appointment->repeating) {
             return FlowBoardChangeResult::Repeating;
+        }
+        // Inside the transaction, on the locked row: no reschedule can slip between this
+        // check and the save (or the arrival encounter made for it).
+        if ($shownDate !== null && $appointment->date !== $shownDate) {
+            return FlowBoardChangeResult::Changed;
         }
 
         // An unchanged value is kept even when its list entry is no longer active.

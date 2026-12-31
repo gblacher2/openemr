@@ -11,7 +11,10 @@
  *
  * A line change posts `pc_change`, `eid` and `field` (a ChangeField value) with the token,
  * and either `options=1`, answered with {"current": value, "options": [{value, label, text}]},
- * or `expect` (the value the calendar showed) and `value`, answered as a move is.
+ * or `expect` (the value the calendar showed) and `value`, answered as a move is. It also
+ * posts `pid`, the patient the box showed it for, and `from`, the date (Y-m-d) the calendar
+ * showed it on: a save for another patient, or on another date since a move, is refused as
+ * changed. Either left out (a calendar loaded before it was sent) is saved as before.
  *
  * A drag on the day or week grid posts `pc_move`, `eid`, where the calendar showed it (`from`,
  * `from_time`, '' for a Visit List patient, and `from_provider`) and where it was dropped
@@ -157,7 +160,14 @@ final readonly class RescheduleEndpoint
         // given to another patient.
         $patient = $body['pid'] ?? null;
         $patientId = is_string($patient) && ctype_digit($patient) ? (int) $patient : null;
-        return $this->result($this->change->change($eventId, $field, $expect, $value, $this->anyway($body), self::sure($body), $patientId));
+        // The date the calendar showed it on: a save from a stale calendar doesn't land on
+        // the date it has since moved to. Left out or empty, the caller didn't say.
+        $from = $body['from'] ?? null;
+        $shownDate = ($from === null || $from === '') ? null : self::date($from);
+        if ($from !== null && $from !== '' && $shownDate === null) {
+            return self::failure('request', JsonResponse::HTTP_BAD_REQUEST);
+        }
+        return $this->result($this->change->change($eventId, $field, $expect, $value, $this->anyway($body), self::sure($body), $patientId, $shownDate));
     }
 
     /**

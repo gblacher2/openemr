@@ -6,7 +6,8 @@
  * title; the appointment keeps its time and length. A Visit List patient belongs to its
  * provider's list, so its provider is changed in the appointment dialog. An appointment with
  * several providers is a set of copies, one per provider, that the dialog keeps alike, so its
- * visit type and provider are both changed there. After a save it
+ * visit type and provider are both changed there. A board that still shows the date the
+ * appointment was on before a reschedule is refused, as a status or room change is. After a save it
  * sends AppointmentSetEvent, as the appointment dialog does, so modules that act on appointment
  * changes (real-time eligibility, telehealth) see it.
  *
@@ -33,12 +34,15 @@ final readonly class FlowBoardDetailChange
     }
 
     /**
-     * @param ?int $categoryId the new visit type, or null to keep it
-     * @param ?int $providerId the new provider, or null to keep it
+     * @param ?int    $categoryId the new visit type, or null to keep it
+     * @param ?int    $providerId the new provider, or null to keep it
+     * @param ?string $shownDate  the date (Y-m-d) the board showed the appointment on, or null
+     *                            when the caller didn't say; an appointment since moved to
+     *                            another date is not changed
      */
-    public function apply(int $eventId, ?int $categoryId, ?int $providerId): FlowBoardChangeResult
+    public function apply(int $eventId, ?int $categoryId, ?int $providerId, ?string $shownDate = null): FlowBoardChangeResult
     {
-        $saved = $this->store->atomically(function () use ($eventId, $categoryId, $providerId): FlowBoardChangeResult|FlowBoardAppointment {
+        $saved = $this->store->atomically(function () use ($eventId, $categoryId, $providerId, $shownDate): FlowBoardChangeResult|FlowBoardAppointment {
             // Read locked, so the checks below hold for the row that is written.
             $appointment = $this->store->appointment($eventId);
             if ($appointment === null) {
@@ -46,6 +50,9 @@ final readonly class FlowBoardDetailChange
             }
             if ($appointment->repeating) {
                 return FlowBoardChangeResult::Repeating;
+            }
+            if ($shownDate !== null && $appointment->date !== $shownDate) {
+                return FlowBoardChangeResult::Changed;
             }
 
             // Only what changes is written. An unchanged value is kept even when no longer active.

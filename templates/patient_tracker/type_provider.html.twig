@@ -7,7 +7,9 @@
 
    Without appointment write access (canChange false) the values are shown as text.
 
-   Input: canChange (bool), eventId, dateSquash (Ymd), repeating, visitList and providerGroup (bool), showProvider (more than
+   Input: canChange (bool), eventId, dateSquash (Ymd), date (Y-m-d, the date the board
+   shows it on, sent with a change so one made from a stale board is refused), repeating,
+   visitList and providerGroup (bool), showProvider (more than
    one provider on the board), provider ({value: id, label: name}) and category ({value: id,
    label: the appointment's title, untranslated})
 
@@ -24,7 +26,7 @@
     {% set why = repeating ? 'Repeating appointment: change it in the appointment dialog' : (visitList ? 'Visit List patient: change the provider in the appointment dialog' : 'Appointment with several providers: change them in the appointment dialog') %}
     <button type="button" class="flb-pick flb-appt" data-flb-eid="{{ eventId|attr }}" data-flb-date="{{ dateSquash|attr }}" title="{{ why|xla }}">{{ provider.label|text }}</button>
     {% else %}
-    <button type="button" class="flb-pick" data-flb-choice="provider" data-flb-eid="{{ eventId|attr }}" data-flb-value="{{ provider.value|attr }}" aria-haspopup="menu" aria-expanded="false">{{ provider.label|text }}</button>
+    <button type="button" class="flb-pick" data-flb-choice="provider" data-flb-eid="{{ eventId|attr }}" data-flb-value="{{ provider.value|attr }}" data-flb-shown-date="{{ date|attr }}" aria-haspopup="menu" aria-expanded="false">{{ provider.label|text }}</button>
     {% endif %}
 </td>
 {% endif %}
@@ -35,6 +37,6 @@
     {% set why = repeating ? 'Repeating appointment: change it in the appointment dialog' : 'Appointment with several providers: change it in the appointment dialog' %}
     <button type="button" class="flb-pick flb-appt" data-flb-eid="{{ eventId|attr }}" data-flb-date="{{ dateSquash|attr }}" title="{{ why|xla }}">{{ category.label|xlt }}</button>
     {% else %}
-    <button type="button" class="flb-pick" data-flb-choice="category" data-flb-eid="{{ eventId|attr }}" data-flb-value="{{ category.value|attr }}" aria-haspopup="menu" aria-expanded="false">{{ category.label|xlt }}</button>
+    <button type="button" class="flb-pick" data-flb-choice="category" data-flb-eid="{{ eventId|attr }}" data-flb-value="{{ category.value|attr }}" data-flb-shown-date="{{ date|attr }}" aria-haspopup="menu" aria-expanded="false">{{ category.label|xlt }}</button>
     {% endif %}
 </td>

@@ -25,6 +25,8 @@ enum FlowBoardChangeResult
     case UnknownRoom;
     case UnknownCategory;
     case UnknownProvider;
+    /** The appointment is no longer on the date the board showed: it has moved since. */
+    case Changed;
     /** A provider change for a Visit List patient: its list moves in the appointment dialog. */
     case VisitList;
     /** A visit type or provider change for an appointment with several providers: the dialog keeps the set alike. */

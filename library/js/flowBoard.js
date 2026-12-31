@@ -24,7 +24,7 @@
  * { url, csrfToken, dateFormat, today (Y-m-d), firstDayOfWeek (0-6, 0 Sunday),
  *   settingsUrl, openPatientSettings: { newTab, newWindow } (user setting names),
  *   menus: { status: [{id, title}], room, category (visit types), provider: [...] },
- *   text: { menuLabel: { status, room, category, provider }, search, noMatch, failed, redrawFailed, loadFailed, retry, close, exitKiosk,
+ *   text: { menuLabel: { status, room, category, provider }, search, noMatch, failed, changed, redrawFailed, loadFailed, retry, close, exitKiosk,
  *   noneMatch, noneForDates, clearFilters } }
  *
  * @package   OpenEMR
@@ -307,6 +307,12 @@ function flowBoardMarkChanges(root, previous) {
         body.set('flb_change', '1');
         body.set('csrf_token_form', settings.csrfToken);
         body.set('eid', eid);
+        // The date the board shows it on: if it has moved since, the save is refused
+        // (changed) instead of landing on the new date.
+        var shownDate = badge.getAttribute('data-flb-shown-date');
+        if (shownDate) {
+            body.set('from', shownDate);
+        }
         body.set(kind, value);
         if (window.top && typeof window.top.restoreSession === 'function') {
             window.top.restoreSession();
@@ -316,7 +322,16 @@ function flowBoardMarkChanges(root, previous) {
         return fetch(settings.url, { method: 'POST', body: body, credentials: 'same-origin' })
             .then(function (response) {
                 if (!response.ok) {
-                    throw new Error('Flow Board change failed: ' + response.status);
+                    var failed = new Error('Flow Board change failed: ' + response.status);
+                    if (typeof response.json !== 'function') {
+                        throw failed;
+                    }
+                    return response.json().catch(function () {
+                        return null;
+                    }).then(function (result) {
+                        failed.reason = result && result.reason;
+                        throw failed;
+                    });
                 }
                 delete pendingSaves[key];
                 // The badge, and the row's value the filters read, show what was saved even if
@@ -354,11 +369,21 @@ function flowBoardMarkChanges(root, previous) {
                 redrawAfterSave = true;
                 window.refreshMe(true);
             })
-            .catch(function () {
+            .catch(function (error) {
                 delete pendingSaves[key];
                 badgesFor(eid, kind).forEach(function (shown) {
                     shown.disabled = false;
                 });
+                if (error && error.reason === 'changed') {
+                    // It moved since the board loaded: say so, and redraw so the stale
+                    // row goes (in place, as after a save; nothing was saved).
+                    toast(settings.text.changed || settings.text.failed);
+                    if (typeof window.refreshMe === 'function') {
+                        redrawAfterSave = false;
+                        window.refreshMe(true, true);
+                    }
+                    return;
+                }
                 toast(settings.text.failed);
             });
     }

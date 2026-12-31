@@ -18,6 +18,7 @@ declare(strict_types=1);
 
 namespace OpenEMR\Appointment\Reschedule;
 
+use DateTimeImmutable;
 use Psr\Clock\ClockInterface;
 
 final readonly class AppointmentChange
@@ -53,15 +54,23 @@ final readonly class AppointmentChange
      * @param ?int   $patientId the patient the calendar showed it for (0 for a block), or null
      *                          when the caller didn't say; an appointment now for another
      *                          patient is not changed
+     * @param ?DateTimeImmutable $shownDate the date the calendar showed it on, or null when
+     *                          the caller didn't say; an appointment since moved to another
+     *                          date is not changed (the store's guarded write keeps it so
+     *                          between this check and the save)
      */
-    public function change(int $eventId, ChangeField $field, string $expect, string $value, bool $anyway = false, bool $sure = false, ?int $patientId = null): RescheduleResult
+    public function change(int $eventId, ChangeField $field, string $expect, string $value, bool $anyway = false, bool $sure = false, ?int $patientId = null, ?DateTimeImmutable $shownDate = null): RescheduleResult
     {
         $appointment = $this->store->find($eventId);
         $refusal = self::refusal($appointment, $field);
         if ($refusal !== null || $appointment === null) {
             return $refusal ?? RescheduleResult::NotFound;
         }
-        if ($appointment->current($field) !== $expect || ($patientId !== null && $appointment->patientId !== $patientId)) {
+        if (
+            $appointment->current($field) !== $expect
+            || ($patientId !== null && $appointment->patientId !== $patientId)
+            || ($shownDate !== null && $appointment->date->format('Y-m-d') !== $shownDate->format('Y-m-d'))
+        ) {
             return RescheduleResult::Changed;
         }
         $maxLength = $field->maxLength();

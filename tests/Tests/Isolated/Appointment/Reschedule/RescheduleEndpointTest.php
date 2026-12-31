@@ -305,6 +305,22 @@ final class RescheduleEndpointTest extends TestCase
         $this->assertSame(['followup 60 4 wks>6 wks'], $this->store->moves);
     }
 
+    public function testALineIsChangedOnlyOnTheDateTheBoxShowed(): void
+    {
+        $moved = $this->endpoint()->respond(self::postChange(['field' => 'status', 'expect' => '-', 'value' => '@', 'from' => '2026-03-08']));
+        $this->assertSame(Response::HTTP_CONFLICT, $moved->getStatusCode());
+        $this->assertSame(['saved' => false, 'reason' => 'changed'], self::json((string) $moved->getContent()));
+        $this->assertSame([], $this->store->moves);
+
+        $bad = $this->endpoint()->respond(self::postChange(['field' => 'status', 'expect' => '-', 'value' => '@', 'from' => '2026-02-31']));
+        $this->assertSame(Response::HTTP_BAD_REQUEST, $bad->getStatusCode());
+        $this->assertSame([], $this->store->moves);
+
+        $same = $this->endpoint()->respond(self::postChange(['field' => 'status', 'expect' => '-', 'value' => '@', 'from' => '2026-03-09']));
+        $this->assertSame(Response::HTTP_OK, $same->getStatusCode());
+        $this->assertSame(['status 60 ->@'], $this->store->moves);
+    }
+
     public function testAFollowupIntervalIsNotChangedWhileTheBoxDoesNotShowIt(): void
     {
         $change = $this->endpoint(false)->respond(self::postChange(['field' => 'followup', 'expect' => '4 wks', 'value' => '6 wks']));

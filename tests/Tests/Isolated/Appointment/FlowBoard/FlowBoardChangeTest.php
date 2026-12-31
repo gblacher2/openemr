@@ -115,6 +115,29 @@ final class FlowBoardChangeTest extends TestCase
         $this->assertSame([], $store->saved);
     }
 
+    public function testAChangeFromABoardShowingAnotherDateIsRefusedWithoutAnEncounter(): void
+    {
+        // The board showed yesterday; the appointment has since moved to today, where
+        // marking it Arrived would create the arrival encounter.
+        $store = new FakeFlowBoardStore(FakeFlowBoardStore::appointmentOn(self::TODAY));
+
+        $result = self::change($store)->apply(768, '@', null, 'admin', shownDate: '2026-11-27');
+
+        $this->assertSame(FlowBoardChangeResult::Changed, $result);
+        $this->assertSame([], $store->saved);
+        $this->assertSame([], $store->createdEncounters);
+    }
+
+    public function testAChangeFromABoardShowingTheAppointmentsDateIsSaved(): void
+    {
+        $store = new FakeFlowBoardStore(FakeFlowBoardStore::appointmentOn(self::TODAY));
+
+        $result = self::change($store)->apply(768, '@', null, 'admin', shownDate: self::TODAY);
+
+        $this->assertSame(FlowBoardChangeResult::Saved, $result);
+        $this->assertSame([768], $store->createdEncounters);
+    }
+
     public function testARepeatingOrMissingAppointmentIsNotChanged(): void
     {
         $repeating = new FakeFlowBoardStore(FakeFlowBoardStore::appointmentOn(self::TODAY, repeating: true));

@@ -16,6 +16,7 @@ declare(strict_types=1);
 
 namespace OpenEMR\Tests\Isolated\Appointment\Reschedule;
 
+use DateTimeImmutable;
 use OpenEMR\Appointment\Reschedule\AppointmentChange;
 use OpenEMR\Appointment\Reschedule\ChangeField;
 use OpenEMR\Appointment\Reschedule\ChangeOption;
@@ -63,6 +64,20 @@ final class AppointmentChangeTest extends TestCase
 
         $this->assertSame(RescheduleResult::Saved, $result);
         $this->assertSame([sprintf('%s 60 %s>%s', $field->value, $expect, $value)], $store->moves);
+    }
+
+    public function testAChangeFromACalendarShowingAnotherDateIsRefused(): void
+    {
+        $store = FakeRescheduleStore::single();
+
+        $result = self::change($store)->change(60, ChangeField::Status, '-', '@', shownDate: new DateTimeImmutable('2026-03-08'));
+
+        $this->assertSame(RescheduleResult::Changed, $result);
+        $this->assertSame([], $store->moves);
+        $this->assertSame(
+            RescheduleResult::Saved,
+            self::change($store)->change(60, ChangeField::Status, '-', '@', shownDate: new DateTimeImmutable('2026-03-09'))
+        );
     }
 
     public function testATypedCommentIsSavedAsOneTrimmedLine(): void

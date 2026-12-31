@@ -3,7 +3,8 @@
    repeating appointment's date has to be split off its series first, so its badges open the
    appointment dialog instead.
 
-   Input: eventId, dateSquash (Ymd), repeating (bool), status and
+   Input: eventId, dateSquash (Ymd), date (Y-m-d, the date the board shows it on, sent
+   with a change so one made from a stale board is refused), repeating (bool), status and
    room ({value, label}; a room's value is '' for none)
 
    @package   OpenEMR
@@ -18,7 +19,7 @@
     {% if repeating %}
     <button type="button" class="badge badge-pill {{ badge|attr }} flb-badge flb-appt" data-flb-eid="{{ eventId|attr }}" data-flb-date="{{ dateSquash|attr }}" title="{{ 'Repeating appointment: change it in the appointment dialog'|xla }}">{{ label|text }}</button>
     {% else %}
-    <button type="button" class="badge badge-pill {{ badge|attr }} flb-badge" data-flb-choice="{{ kind|attr }}" data-flb-eid="{{ eventId|attr }}" data-flb-value="{{ choice.value|attr }}" aria-haspopup="menu" aria-expanded="false">{{ label|text }}</button>
+    <button type="button" class="badge badge-pill {{ badge|attr }} flb-badge" data-flb-choice="{{ kind|attr }}" data-flb-eid="{{ eventId|attr }}" data-flb-value="{{ choice.value|attr }}" data-flb-shown-date="{{ date|attr }}" aria-haspopup="menu" aria-expanded="false">{{ label|text }}</button>
     {% endif %}
 </td>
 {% endfor %}

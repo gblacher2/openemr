@@ -129,17 +129,17 @@ describe('menus and clicks', () => {
                 category: [{ id: 5, title: 'Office Visit' }, { id: 9, title: 'Established Patient' }],
                 provider: [{ id: 7, title: 'Smith, Ann' }, { id: 8, title: 'Jones, Bo' }],
             },
-            text: { menuLabel: { status: 'Change status', room: 'Change room', category: 'Change visit type', provider: 'Change provider' }, failed: 'Not saved.', redrawFailed: 'Saved; reload.', loadFailed: 'Not loaded.', retry: 'Retry', noneMatch: 'None match.', noneForDates: 'None on these dates.', clearFilters: 'Clear filters' },
+            text: { menuLabel: { status: 'Change status', room: 'Change room', category: 'Change visit type', provider: 'Change provider' }, failed: 'Not saved.', changed: 'Moved; refresh.', redrawFailed: 'Saved; reload.', loadFailed: 'Not loaded.', retry: 'Retry', noneMatch: 'None match.', noneForDates: 'None on these dates.', clearFilters: 'Clear filters' },
         };
         window.refreshMe = jest.fn();
         window.calendarpopup = jest.fn();
         global.fetch = jest.fn(() => Promise.resolve({ ok: true, status: 200 }));
         document.body.innerHTML = `<table id="flb_table"><tbody><tr>
             <td class="flb-appt" data-flb-eid="768" data-flb-date="20261130"><span class="flb-when">08:00</span></td>
-            <td class="flb-cell" id="status_cell"><button class="flb-badge" data-flb-choice="status" data-flb-eid="768" data-flb-value="-">None</button></td>
-            <td><button class="flb-badge" data-flb-choice="room" data-flb-eid="768" data-flb-value="">–</button></td>
-            <td><button class="flb-pick" data-flb-choice="provider" data-flb-eid="768" data-flb-value="7">Smith, Ann</button></td>
-            <td><button class="flb-pick" data-flb-choice="category" data-flb-eid="768" data-flb-value="5">Office Visit</button></td>
+            <td class="flb-cell" id="status_cell"><button class="flb-badge" data-flb-choice="status" data-flb-eid="768" data-flb-value="-" data-flb-shown-date="2026-11-30">None</button></td>
+            <td><button class="flb-badge" data-flb-choice="room" data-flb-eid="768" data-flb-value="" data-flb-shown-date="2026-11-30">–</button></td>
+            <td><button class="flb-pick" data-flb-choice="provider" data-flb-eid="768" data-flb-value="7" data-flb-shown-date="2026-11-30">Smith, Ann</button></td>
+            <td><button class="flb-pick" data-flb-choice="category" data-flb-eid="768" data-flb-value="5" data-flb-shown-date="2026-11-30">Office Visit</button></td>
             <td class="flb-cell" id="dialog_cell"><button class="flb-pick flb-appt" data-flb-eid="769" data-flb-date="20261130">Jones, Bo</button></td>
         </tr></tbody></table>`;
     });
@@ -183,7 +183,7 @@ describe('menus and clicks', () => {
         expect(global.fetch).toHaveBeenCalledTimes(1);
         const [url, options] = global.fetch.mock.calls[0];
         expect(url).toBe('/flow_board_change.php');
-        expect(Object.fromEntries(options.body)).toEqual({ flb_change: '1', csrf_token_form: 'token', eid: '768', room: '1' });
+        expect(Object.fromEntries(options.body)).toEqual({ flb_change: '1', csrf_token_form: 'token', eid: '768', from: '2026-11-30', room: '1' });
         expect(window.refreshMe).toHaveBeenCalledWith(true);
         expect(items()).toEqual([]);
         expect(badge('room').getAttribute('data-flb-value')).toBe('1');
@@ -198,14 +198,14 @@ describe('menus and clicks', () => {
         items()[1].click();
         await Promise.resolve();
         await Promise.resolve();
-        expect(Object.fromEntries(global.fetch.mock.calls[0][1].body)).toEqual({ flb_change: '1', csrf_token_form: 'token', eid: '768', category: '9' });
+        expect(Object.fromEntries(global.fetch.mock.calls[0][1].body)).toEqual({ flb_change: '1', csrf_token_form: 'token', eid: '768', from: '2026-11-30', category: '9' });
         expect(badge('category').textContent).toBe('Established Patient');
 
         badge('provider').click();
         expect(document.querySelector('.flb-menu .active').textContent).toBe('Smith, Ann');
         items()[1].click();
         await Promise.resolve();
-        expect(Object.fromEntries(global.fetch.mock.calls[1][1].body)).toEqual({ flb_change: '1', csrf_token_form: 'token', eid: '768', provider: '8' });
+        expect(Object.fromEntries(global.fetch.mock.calls[1][1].body)).toEqual({ flb_change: '1', csrf_token_form: 'token', eid: '768', from: '2026-11-30', provider: '8' });
     });
 
     test('a repeating or Visit List provider cell opens the appointment dialog instead', () => {
@@ -421,6 +421,18 @@ describe('menus and clicks', () => {
 
         expect(toasts()).toEqual(['Not saved.']);
         expect(window.refreshMe).not.toHaveBeenCalled();
+        expect(badge('status').disabled).toBe(false);
+        expect(badge('status').getAttribute('data-flb-value')).toBe('-');
+    });
+
+    test('a save refused because the appointment moved says so and redraws the board', async () => {
+        global.fetch = jest.fn(() => Promise.resolve({ ok: false, status: 409, json: () => Promise.resolve({ saved: false, reason: 'changed' }) }));
+        badge('status').click();
+        items()[1].click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(toasts()).toEqual(['Moved; refresh.']);
+        expect(window.refreshMe).toHaveBeenCalledWith(true, true);
         expect(badge('status').disabled).toBe(false);
         expect(badge('status').getAttribute('data-flb-value')).toBe('-');
     });

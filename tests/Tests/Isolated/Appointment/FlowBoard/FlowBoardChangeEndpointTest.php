@@ -79,6 +79,8 @@ final class FlowBoardChangeEndpointTest extends TestCase
             'unknown visit type' => [['eid' => '768', 'category' => '99'], 'POST', 400, 'category'],
             'unknown provider' => [['eid' => '768', 'provider' => '99'], 'POST', 400, 'provider'],
             'visit type, no such appointment' => [['eid' => '5', 'category' => '9'], 'POST', 404, 'not_found'],
+            'shown date not a date' => [['eid' => '768', 'status' => '@', 'from' => '2026-02-31'], 'POST', 400, 'request'],
+            'shown date as a list' => [['eid' => '768', 'status' => '@', 'from' => ['2026-11-30']], 'POST', 400, 'request'],
         ];
     }
 
@@ -93,6 +95,17 @@ final class FlowBoardChangeEndpointTest extends TestCase
         $this->assertSame([$status, ['saved' => false, 'reason' => $reason]], self::respond($store, $body, $method));
         $this->assertSame([], $store->saved);
         $this->assertSame([], $store->savedDetails);
+    }
+
+    public function testAChangeFromABoardShowingAnotherDateIsAConflict(): void
+    {
+        $store = new FakeFlowBoardStore(FakeFlowBoardStore::appointmentOn('2026-11-30'));
+
+        $this->assertSame([409, ['saved' => false, 'reason' => 'changed']], self::respond($store, ['eid' => '768', 'status' => '@', 'from' => '2026-11-29']));
+        $this->assertSame([409, ['saved' => false, 'reason' => 'changed']], self::respond($store, ['eid' => '768', 'provider' => '8', 'from' => '2026-11-29']));
+        $this->assertSame([], $store->saved);
+        $this->assertSame([], $store->savedDetails);
+        $this->assertSame([200, ['saved' => true]], self::respond($store, ['eid' => '768', 'status' => '@', 'from' => '2026-11-30']));
     }
 
     public function testASavedVisitTypeAndProvider(): void

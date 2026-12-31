@@ -2,9 +2,12 @@
 
 /**
  * The response to the Flow Board's dropdowns: a POST of `eid` with `status` or `room` (or
- * both), or with `category` (visit type) or `provider` (or both), ids. {"saved": true} on
+ * both), or with `category` (visit type) or `provider` (or both), ids, and `from`, the date
+ * (Y-m-d) the board showed the appointment on: a change for an appointment since moved to
+ * another date is refused as changed, so the board can say so and refresh. A POST without
+ * `from` (a board loaded before it was sent) is saved as before. {"saved": true} on
  * success; otherwise an error status with {"saved": false, "reason": ...} that the board turns
- * into a generic message. Any appointment access may change a status or room, as the old
+ * into a message (changed: it has moved; refresh). Any appointment access may change a status or room, as the old
  * status popup allowed; a visit type or provider change needs appointment write access.
  *
  * @package   OpenEMR
@@ -18,6 +21,8 @@ declare(strict_types=1);
 
 namespace OpenEMR\Appointment\FlowBoard;
 
+use Composer\Pcre\Preg;
+use DateTimeImmutable;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -46,7 +51,8 @@ final readonly class FlowBoardChangeEndpoint
         $room = $body['room'] ?? null;
         $category = $body['category'] ?? null;
         $provider = $body['provider'] ?? null;
-        if (!is_string($eventId) || !ctype_digit($eventId)) {
+        $from = $body['from'] ?? null;
+        if (!is_string($eventId) || !ctype_digit($eventId) || ($from !== null && !self::isDate($from))) {
             return self::failure('request', JsonResponse::HTTP_BAD_REQUEST);
         }
 
@@ -67,6 +73,7 @@ final readonly class FlowBoardChangeEndpoint
                 (int) $eventId,
                 is_string($category) ? (int) $category : null,
                 is_string($provider) ? (int) $provider : null,
+                is_string($from) ? $from : null,
             ));
         }
 
@@ -79,7 +86,19 @@ final readonly class FlowBoardChangeEndpoint
             return self::failure('request', JsonResponse::HTTP_BAD_REQUEST);
         }
 
-        return self::respondTo($this->change->apply((int) $eventId, $status, $room, $user));
+        return self::respondTo($this->change->apply((int) $eventId, $status, $room, $user, is_string($from) ? $from : null));
+    }
+
+    /**
+     * A real Y-m-d date, as the board sends the date it showed.
+     */
+    private static function isDate(mixed $value): bool
+    {
+        if (!is_string($value) || !Preg::isMatch('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+            return false;
+        }
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+        return $date !== false && $date->format('Y-m-d') === $value;
     }
 
     /**
@@ -96,6 +115,7 @@ final readonly class FlowBoardChangeEndpoint
             FlowBoardChangeResult::Saved => new JsonResponse(['saved' => true]),
             FlowBoardChangeResult::NotFound => self::failure('not_found', JsonResponse::HTTP_NOT_FOUND),
             FlowBoardChangeResult::Repeating => self::failure('repeating', JsonResponse::HTTP_CONFLICT),
+            FlowBoardChangeResult::Changed => self::failure('changed', JsonResponse::HTTP_CONFLICT),
             FlowBoardChangeResult::UnknownStatus => self::failure('status', JsonResponse::HTTP_BAD_REQUEST),
             FlowBoardChangeResult::UnknownRoom => self::failure('room', JsonResponse::HTTP_BAD_REQUEST),
             FlowBoardChangeResult::UnknownCategory => self::failure('category', JsonResponse::HTTP_BAD_REQUEST),
