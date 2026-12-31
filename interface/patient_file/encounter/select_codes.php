@@ -58,8 +58,9 @@ if (!empty($codetype)) {
                 "iDisplayLength": 15,
                 "searchDelay": 350, // milliseconds, codes are heavy queries so we want to delay the search, default is 200ms
 
-                // Specify a width for the first column.
-                "aoColumns": [{"sWidth": "10%"}, null],
+                // Specify column widths; the table itself is w-100 (below) so
+                // these percentages use the full dialog width.
+                "aoColumns": [{"sWidth": "10%"}, {"sWidth": "90%"}],
 
                 // This callback function passes some form data on each call to the ajax handler.
                 "fnServerParams": function (aoData) {
@@ -216,7 +217,7 @@ if (!empty($codetype)) {
             ?>
 
             <!-- Exception here: Do not use table-responsive as it breaks datatables !-->
-            <table id="my_data_table" class="table table-sm">
+            <table id="my_data_table" class="table table-sm w-100">
                 <thead>
                 <tr>
                     <th><?php echo xlt('Code'); ?></th>
