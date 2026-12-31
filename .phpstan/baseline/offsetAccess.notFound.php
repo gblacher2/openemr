@@ -782,7 +782,7 @@ $ignoreErrors[] = [
     'path' => __DIR__ . '/../../library/edihistory/edih_835_html.php',
 ];
 $ignoreErrors[] = [
-    'message' => '#^Offset \'Status\' might not exist on array\\{Trace\\?\\: string, Status\\?\\: literal\\-string\\|non\\-falsy\\-string, InsBnft\\?\\: string, Payer\\?\\: string, PtName\\?\\: string, RspDate\\?\\: mixed, ReqDate\\?\\: mixed, BHT03\\?\\: string, \\.\\.\\.\\}\\.$#',
+    'message' => '#^Offset \'Status\' might not exist on array\\{InsBnft\\?\\: string, Status\\?\\: literal\\-string\\|non\\-falsy\\-string, Payer\\?\\: string, PtName\\?\\: string, RspDate\\?\\: mixed, ReqDate\\?\\: mixed, Trace\\?\\: string, BHT03\\?\\: string, \\.\\.\\.\\}\\.$#',
     'count' => 1,
     'path' => __DIR__ . '/../../library/edihistory/edih_csv_parse.php',
 ];

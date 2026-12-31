@@ -17,7 +17,7 @@ $ignoreErrors[] = [
     'path' => __DIR__ . '/../../library/edihistory/edih_835_html.php',
 ];
 $ignoreErrors[] = [
-    'message' => '#^Offset \'claim\' on array\\{type\\: string, claim\\: array\\<int\\<0, max\\>, array\\{Trace\\?\\: string, Status\\?\\: literal\\-string\\|non\\-falsy\\-string, InsBnft\\?\\: string, Payer\\?\\: string, PtName\\?\\: string, RspDate\\?\\: mixed, ReqDate\\?\\: mixed, BHT03\\?\\: string, \\.\\.\\.\\}\\>, file\\: array\\{\\}\\} in isset\\(\\) always exists and is not nullable\\.$#',
+    'message' => '#^Offset \'claim\' on array\\{type\\: string, claim\\: array\\<int\\<0, max\\>, array\\{InsBnft\\?\\: string, Status\\?\\: literal\\-string\\|non\\-falsy\\-string, Payer\\?\\: string, PtName\\?\\: string, RspDate\\?\\: mixed, ReqDate\\?\\: mixed, Trace\\?\\: string, BHT03\\?\\: string, \\.\\.\\.\\}\\>, file\\: array\\{\\}\\} in isset\\(\\) always exists and is not nullable\\.$#',
     'count' => 1,
     'path' => __DIR__ . '/../../library/edihistory/edih_csv_parse.php',
 ];
