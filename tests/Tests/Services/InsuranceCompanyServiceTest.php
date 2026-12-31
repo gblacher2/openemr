@@ -434,6 +434,7 @@ final class InsuranceCompanyServiceTest extends TestCase
             'form_update' => 'Update',
             'form_id' => '0',
             'form_name' => 'test-fixture-SaveFromForm Missing',
+            'form_ins_type_code' => '1',
             'form_addr1' => '1 Nowhere St',
             'form_city' => 'Nowhere',
             'form_state' => 'IL',
