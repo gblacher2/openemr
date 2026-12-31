@@ -431,6 +431,21 @@ class InsuranceCompanyService extends BaseService
     }
 
     /**
+     * Whether a posted payer type is an actual choice. The forms start a new
+     * company on an empty "Select a payer type" option; without this check the
+     * browser would submit the first type ("Other HCFA", claim type 16) and a
+     * commercial plan would go out on the 837P as SBR09 16 (#15997).
+     */
+    public static function isPayerTypeSelected(mixed $value): bool
+    {
+        if (!is_int($value) && !is_string($value)) {
+            return false;
+        }
+        $type = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        return $type !== false;
+    }
+
+    /**
      * Persist the insurance company search/add form. Inserts a new company when
      * "Save as New" was used (or no id is present), otherwise updates the existing
      * company identified by form_id. Returns the resulting id and the display name
@@ -438,11 +453,15 @@ class InsuranceCompanyService extends BaseService
      *
      * @param array<string, mixed> $form
      * @return array{id: int, name: string}
-     * @throws \RuntimeException When the underlying insert/update fails or the
-     *     resulting id is not a valid integer.
+     * @throws \RuntimeException When no payer type was chosen, the underlying
+     *     insert/update fails, or the resulting id is not a valid integer.
      */
     public function saveFromForm(array $form): array
     {
+        if (!self::isPayerTypeSelected($form['form_ins_type_code'] ?? null)) {
+            throw new \RuntimeException(xl('Select a payer type'));
+        }
+
         $isNew = !$this->formUpdatesExisting($form);
 
         $data = $this->buildSaveDataFromForm($form);

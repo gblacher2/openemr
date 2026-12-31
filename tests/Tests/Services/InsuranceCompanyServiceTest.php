@@ -374,6 +374,25 @@ final class InsuranceCompanyServiceTest extends TestCase
     }
 
     #[Test]
+    public function testSaveFromFormRefusesCompanyWithoutPayerType(): void
+    {
+        // The empty "Select a payer type" option must not save: without a
+        // choice the company would default to "Other HCFA" (SBR09 16).
+        $this->expectException(\RuntimeException::class);
+
+        $this->service->saveFromForm([
+            'form_save' => 'Save as New',
+            'form_name' => 'test-fixture-SaveFromForm No Payer Type',
+            'form_ins_type_code' => '',
+            'form_addr1' => '742 Evergreen Terrace',
+            'form_city' => 'Springfield',
+            'form_state' => 'IL',
+            'form_zip' => '62701',
+            'form_country' => 'USA',
+        ]);
+    }
+
+    #[Test]
     public function testSaveFromFormUpdatesExistingCompany(): void
     {
         $id = $this->insertAndTrack();

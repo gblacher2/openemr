@@ -91,6 +91,15 @@ class InsuranceCompanyController extends Controller
 
         self::populate_object($this->icompanies[0]);
 
+        // A payer type must be chosen explicitly; the edit form starts a new
+        // company on an empty option so it cannot silently save as the first
+        // type ("Other HCFA", SBR09 16). Redisplay with the entered values.
+        if (!InsuranceCompanyService::isPayerTypeSelected($this->icompanies[0]->get_ins_type_code())) {
+            $this->assign("ERROR", xl("Select a payer type"));
+            $this->_state = false;
+            return $this->edit_action();
+        }
+
         $this->icompanies[0]->persist();
         $this->icompanies[0]->populate();
 

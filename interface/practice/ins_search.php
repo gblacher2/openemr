@@ -170,7 +170,8 @@ if (
             if (!f.form_addr1.value.length) msg += 'Address is missing. ';
             if (!f.form_city.value.length) msg += 'City is missing. ';
             if (!f.form_state.value.length) msg += 'State is missing. ';
-            if (!f.form_zip.value.length) msg += 'Zip is missing.';
+            if (!f.form_zip.value.length) msg += 'Zip is missing. ';
+            if (!f.form_ins_type_code.value.length) msg += <?php echo js_escape(xl('Select a payer type')); ?>;
             update_clicked = false;
 
             if (msg) {
@@ -378,7 +379,8 @@ if (
                     <tr>
                         <td class="font-weight-bold" nowrap><?php echo xlt('Payer Type'); ?>:</td>
                         <td>
-                            <select name='form_ins_type_code' class="form-control form-control-sm">
+                            <select name='form_ins_type_code' class="form-control form-control-sm" required>
+                                <option value=''<?php echo empty($ins_co['ins_type_code']) ? ' selected' : ''; ?>><?php echo xlt('Select a payer type'); ?></option>
                                 <?php
                                 for ($i = 1; $i <= count($ins_type_code_array); ++$i) {
                                     echo "   <option value='" . attr($i) . "'";
