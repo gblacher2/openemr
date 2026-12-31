@@ -39,6 +39,7 @@ use OpenEMR\Common\Session\PatientSessionUtil;
 use OpenEMR\Common\Session\SessionWrapperFactory;
 use OpenEMR\Core\Header;
 use OpenEMR\Core\OEGlobalsBag;
+use OpenEMR\Patient\History\VisitBillingFacility;
 use OpenEMR\Services\FormService;
 use OpenEMR\Services\Insurance\InsuranceLevel;
 use OpenEMR\Services\Insurance\PoliciesOnDay;
@@ -141,7 +142,7 @@ function getDocListByEncID($encounter, $raw_encounter_date, $pid): void
 //
 function showDocument(&$drow): void
 {
-    global $auth_med;
+    global $auth_med, $attendant_type;
     $ISSUE_TYPES = IssueTypeRegistry::issueTypes();
 
     $docdate = $drow['docdate'];
@@ -180,7 +181,8 @@ function showDocument(&$drow): void
     echo "<td colspan='3'>" .
     text(xl('Document') . ": " . $drow['document_name'] . '-' . $drow['id'] . ' (' . xl_document_category($drow['name']) . ')') .
     "</td>\n";
-    echo "<td colspan='5'>&nbsp;</td>\n";
+    // A patient's visits carry a Billing Facility column the document row spans too.
+    echo "<td colspan='" . ($attendant_type == 'pid' ? '6' : '5') . "'>&nbsp;</td>\n";
     echo "</tr>\n";
 }
 
@@ -387,6 +389,10 @@ window.onload = function() {
                         <?php } ?>
                     <?php } ?>
 
+                    <?php if ($attendant_type == 'pid') { ?>
+                    <th scope="col"><?php echo xlt('Billing Facility'); ?></th>
+                    <?php } ?>
+
                     <?php if ($billing_view) { ?>
                     <th scope="col"><?php echo xlt('Code'); ?></th>
                     <th class='text-right' scope="col"><?php echo xlt('Chg'); ?></th>
@@ -498,6 +504,8 @@ window.onload = function() {
             $res4 = sqlStatement($query, $sqlBindArray);
             // Reads each visit's policies in force; one service for the whole list.
             $insuranceService = new InsuranceService();
+            // Reads each visit's billing facility; one reader for the whole list.
+            $visitBillingFacility = new VisitBillingFacility();
 
 
             while ($result4 = sqlFetchArray($res4)) {
@@ -684,6 +692,16 @@ window.onload = function() {
                         echo "<td>" . text($counselors) . "</td>\n";
                     }
                 } // end not billing view
+
+                if ($attendant_type == 'pid') {
+                    // The visit's billing facility, under the same sensitivity and
+                    // calendar-category checks as the visit's other details.
+                    $billingFacilityAccess = $auth_sensitivity && $authPostCalendarCategory;
+                    echo ServiceContainer::getTwig()->render('patient/history/billing_facility_cell.html.twig', [
+                        'billingFacility' => $visitBillingFacility->nameForVisit($result4, $billingFacilityAccess),
+                        'hasAccess' => $billingFacilityAccess,
+                    ]);
+                }
 
                     // this is where we print out the text of the billing that occurred on this encounter
                     $thisauth = $auth_coding_a;
