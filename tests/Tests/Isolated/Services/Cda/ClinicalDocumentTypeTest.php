@@ -100,6 +100,82 @@ final class ClinicalDocumentTypeTest extends TestCase
         ];
     }
 
+    /** The viewer shows each type with its own stylesheet, whatever categories the document is filed in. */
+    #[Test]
+    #[DataProvider('stylesheetProvider')]
+    public function picksTheStylesheetFromTheContent(string $content, ?string $expected): void
+    {
+        $stylesheet = ClinicalDocumentType::stylesheetForContent($content);
+        $this->assertSame($expected, $stylesheet);
+        if ($stylesheet !== null) {
+            $this->assertFileExists(
+                __DIR__ . '/../../../../../interface/modules/zend_modules/public/xsl/' . $stylesheet
+            );
+        }
+    }
+
+    /**
+     * @return array<string, array{string, ?string}>
+     *
+     * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+     */
+    public static function stylesheetProvider(): array
+    {
+        $c32 = '<templateId root="2.16.840.1.113883.3.88.11.32.1"/>';
+        $usRealm = '<templateId root="2.16.840.1.113883.10.20.22.1.1" extension="2015-08-01"/>';
+        $qrda = '<templateId root="2.16.840.1.113883.10.20.24.1.2" extension="2019-12-01"/>';
+
+        return [
+            'C-CDA' => [self::cda($usRealm), 'cda.xsl'],
+            'no template' => [self::cda(''), 'cda.xsl'],
+            'C32' => [self::cda($c32), 'ccd.xsl'],
+            'C32 that is C-CDA too' => [self::cda($c32 . $usRealm), 'cda.xsl'],
+            'CCR' => ['<ContinuityOfCareRecord xmlns="urn:astm-org:CCR"/>', 'ccr.xsl'],
+            'CCR with a prefix' => ['<ccr:ContinuityOfCareRecord xmlns:ccr="urn:astm-org:CCR"/>', 'ccr.xsl'],
+            'QRDA Category I' => [self::cda($usRealm . $qrda), 'qrda.xsl'],
+            'QRDA Category I template first' => [self::cda($qrda . $usRealm), 'qrda.xsl'],
+            'QRDA template in a section' => [
+                self::cda($usRealm . '<component><section>' . $qrda . '</section></component>'),
+                'cda.xsl',
+            ],
+            'other XML' => ['<note><to>x</to></note>', null],
+            'not XML' => ['<ClinicalDocument', null],
+            'nothing' => ['', null],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('stylesheetSampleProvider')]
+    public function picksTheStylesheetForDocumentsTheViewerOpensToday(string $file, string $expected): void
+    {
+        $content = file_get_contents($file);
+        $this->assertIsString($content);
+        $this->assertSame($expected, ClinicalDocumentType::stylesheetForContent($content));
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     *
+     * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+     */
+    public static function stylesheetSampleProvider(): array
+    {
+        return [
+            'C-CDA' => [self::SAMPLES . 'ccda-example-response1.xml', 'cda.xsl'],
+            'QRDA Category I' => [__DIR__ . '/../../../ECQM/test_patient_qrda/2020/B_Diabetes_Adult.xml', 'qrda.xsl'],
+        ];
+    }
+
+    #[Test]
+    public function everyTypeHasItsOwnStylesheet(): void
+    {
+        $stylesheets = array_map(
+            static fn(ClinicalDocumentType $type): string => $type->stylesheet(),
+            ClinicalDocumentType::cases()
+        );
+        $this->assertSame(['cda.xsl', 'ccd.xsl', 'ccr.xsl'], $stylesheets);
+    }
+
     #[Test]
     public function onlyCcdaIsImportable(): void
     {

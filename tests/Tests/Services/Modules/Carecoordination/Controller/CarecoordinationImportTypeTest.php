@@ -360,6 +360,74 @@ final class CarecoordinationImportTypeTest extends TestCase
             'broken CCR as application/xml' => ['<ContinuityOfCareRecord><Body>', 'application/xml', 'CCR', false],
             'outside the clinical categories' => [$script, 'text/xml', 'Medical Record', false],
             'application/xml outside the clinical categories' => [$script, 'application/xml', 'Medical Record', false],
+            'in a clinical category but not a clinical document' => [$script, 'text/xml', 'CCDA', false],
+        ];
+    }
+
+    /**
+     * A document can be in several categories, and each one limits who may open it, so the content picks the
+     * stylesheet. Filed under another type's category, or under none of them, it still opens as what it is.
+     *
+     * @param list<string> $categories
+     */
+    #[Test]
+    #[DataProvider('stylesheetProvider')]
+    public function showsAClinicalDocumentWithTheStylesheetItsContentPicks(
+        string $content,
+        array $categories,
+        string $marker,
+        string $absentMarker
+    ): void {
+        $id = $this->storeDocument($content);
+        foreach ($categories as $index => $category) {
+            if ($index === 0) {
+                QueryUtils::sqlStatementThrowException(
+                    'UPDATE categories_to_documents SET category_id = (SELECT MIN(id) FROM categories WHERE name = ?) WHERE document_id = ?',
+                    [$category, $id]
+                );
+                continue;
+            }
+            QueryUtils::sqlStatementThrowException(
+                'INSERT INTO categories_to_documents (category_id, document_id) VALUES ((SELECT MIN(id) FROM categories WHERE name = ?), ?)',
+                [$category, $id]
+            );
+        }
+
+        $response = $this->openInViewer($id);
+
+        $headers = $response->getHeaders()->toString();
+        $this->assertStringContainsString('Content-Type: text/html', $headers);
+        $this->assertStringContainsString('Content-Disposition: inline', $headers);
+        $content = $response->getContent();
+        $this->assertIsString($content);
+        $this->assertStringContainsString($marker, $content);
+        $this->assertStringNotContainsString($absentMarker, $content);
+    }
+
+    /**
+     * @return array<string, array{string, list<string>, string, string}>
+     *
+     * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+     */
+    public static function stylesheetProvider(): array
+    {
+        $ccr = '<ContinuityOfCareRecord xmlns="urn:astm-org:CCR"/>';
+        $c32 = '<ClinicalDocument xmlns="urn:hl7-org:v3">' . self::C32_TEMPLATE
+            . '<title>Legacy CCD</title></ClinicalDocument>';
+        $ccda = '<ClinicalDocument xmlns="urn:hl7-org:v3">'
+            . '<templateId root="2.16.840.1.113883.10.20.22.1.1"/><title>C-CDA</title></ClinicalDocument>';
+        $qrda = file_get_contents(__DIR__ . '/../../../../ECQM/test_patient_qrda/2020/B_Diabetes_Adult.xml');
+        self::assertIsString($qrda);
+
+        return [
+            // ccr.xsl titles the page; the other stylesheets show nothing for a CCR.
+            'CCR in the CCDA category' => [$ccr, ['CCDA'], 'Continuity of Care Record', 'jQuery'],
+            'CCR in no clinical category' => [$ccr, ['Categories', 'Medical Record'], 'Continuity of Care Record', 'jQuery'],
+            'CCR in several categories' => [$ccr, ['CCR', 'CCDA', 'Medical Record'], 'Continuity of Care Record', 'jQuery'],
+            // cda.xsl carries jQuery; ccd.xsl and qrda.xsl do not.
+            'C32 in the CCDA category' => [$c32, ['CCDA'], 'Legacy CCD', 'jQuery'],
+            'C-CDA in the CCR category' => [$ccda, ['CCR'], 'jQuery', 'Continuity of Care Record'],
+            'QRDA Category I in no clinical category' => [$qrda, ['Medical Record'], 'QRDA Incidence Report', 'jQuery'],
         ];
     }
 

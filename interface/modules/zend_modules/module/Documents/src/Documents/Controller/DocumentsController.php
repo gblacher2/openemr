@@ -25,6 +25,7 @@ use OpenEMR\Common\Documents\UploadedDocumentStore;
 use OpenEMR\Common\Utils\ValidationUtils;
 use OpenEMR\Common\Utils\XmlUtils;
 use OpenEMR\Core\OEGlobalsBag;
+use OpenEMR\Services\Cda\ClinicalDocumentType;
 use XSLTProcessor;
 
 class DocumentsController extends AbstractActionController
@@ -169,14 +170,15 @@ class DocumentsController extends AbstractActionController
             $doEncryption,
             is_string($encryptionKey) ? $encryptionKey : ''
         );
-        $categoryIds = $this->getDocumentsTable()->getCategoryIDs(['CCD', 'CCR', 'CCDA']);
-        $isClinicalDocument = is_array($result) && is_array($categoryIds) && in_array($result['category_id'], $categoryIds);
+        // The content picks the stylesheet, not the category: a document in several categories has no one
+        // category to pick from, and the categories stay as they are because each limits who may open it.
         // The upload accepts either MIME type for clinical documents, and both open with a stylesheet.
         // A download of application/xml keeps the stored content.
         $isXml = in_array($contentType, ['text/xml', 'application/xml'], true);
-        $hasStylesheet = $isClinicalDocument && !$doEncryption
-            && ($contentType === 'text/xml' || ($isXml && $type === 'inline'));
-        $xml = $hasStylesheet ? XmlUtils::tryLoadString($document, LIBXML_PARSEHUGE) : null;
+        $style = !$doEncryption && ($contentType === 'text/xml' || ($isXml && $type === 'inline'))
+            ? ClinicalDocumentType::stylesheetForContent($document)
+            : null;
+        $xml = $style !== null ? XmlUtils::tryLoadString($document, LIBXML_PARSEHUGE) : null;
         if ($xml === null && $isXml && $type === 'inline') {
             // A script in the XML would run with the user's session, so without a stylesheet it isn't shown, only
             // downloaded. That also covers a document that is not valid XML.
@@ -184,18 +186,6 @@ class DocumentsController extends AbstractActionController
         }
         if ($xml !== null) {
             $xsl = new DomDocument();
-            $qrda = $xml->templateId[2]['root'] ?? null;
-            $style = match ($result['category_id']) {
-                $categoryIds['CCD'] => 'ccd.xsl',
-                $categoryIds['CCR'] => 'ccr.xsl',
-                $categoryIds['CCDA'] => 'cda.xsl',
-                default => throw new \RuntimeException("Unsupported category for XSL transform"),
-            };
-
-            if ($qrda == '2.16.840.1.113883.10.20.24.1.2') {
-                // a QRDA QDM CAT I document
-                $style = 'qrda.xsl';
-            }
             $xsl->load(__DIR__ . '/../../../../../public/xsl/' . $style);
             $proc = new XSLTProcessor();
             $proc->importStyleSheet($xsl);

@@ -36,6 +36,9 @@ enum ClinicalDocumentType: string
 
     private const C32_TEMPLATE = '2.16.840.1.113883.3.88.11.32.1';
 
+    /** QRDA Category I, a C-CDA document the viewer shows with its own stylesheet */
+    private const QRDA_CATEGORY_I_TEMPLATE = '2.16.840.1.113883.10.20.24.1.2';
+
     /**
      * The type of this document, or null when it isn't a clinical document.
      *
@@ -45,14 +48,52 @@ enum ClinicalDocumentType: string
      */
     public static function tryFromContent(string $content): ?self
     {
-        if ($content === '') {
+        return self::inspectContent($content)[0];
+    }
+
+    /**
+     * The stylesheet the document viewer shows this document with, or null when it isn't a clinical document.
+     *
+     * The content decides, not the categories the document is filed in: a document can be in several, and each
+     * category limits who may open it, so none of them says what the document is.
+     */
+    public static function stylesheetForContent(string $content): ?string
+    {
+        [$type, $templates] = self::inspectContent($content);
+        if ($type === null) {
             return null;
+        }
+        if ($type !== self::Ccr && in_array(self::QRDA_CATEGORY_I_TEMPLATE, $templates, true)) {
+            return 'qrda.xsl';
+        }
+        return $type->stylesheet();
+    }
+
+    /** The stylesheet the document viewer shows documents of this type with. */
+    public function stylesheet(): string
+    {
+        return match ($this) {
+            self::Ccda => 'cda.xsl',
+            self::LegacyCcd => 'ccd.xsl',
+            self::Ccr => 'ccr.xsl',
+        };
+    }
+
+    /**
+     * The type of this document and the templates it declares, or no type when it isn't a clinical document.
+     *
+     * @return array{?self, list<string>}
+     */
+    private static function inspectContent(string $content): array
+    {
+        if ($content === '') {
+            return [null, []];
         }
 
         $previous = libxml_use_internal_errors(true);
         try {
             $reader = XMLReader::XML($content, null, LIBXML_NONET | LIBXML_PARSEHUGE);
-            return $reader instanceof XMLReader ? self::fromReader($reader) : null;
+            return $reader instanceof XMLReader ? self::fromReader($reader) : [null, []];
         } finally {
             libxml_clear_errors();
             libxml_use_internal_errors($previous);
@@ -65,19 +106,25 @@ enum ClinicalDocumentType: string
         return XmlUtils::tryLoadString($content, LIBXML_PARSEHUGE) !== null;
     }
 
-    private static function fromReader(XMLReader $reader): ?self
+    /**
+     * @return array{?self, list<string>}
+     */
+    private static function fromReader(XMLReader $reader): array
     {
         do {
             if (!$reader->read()) {
-                return null;
+                return [null, []];
             }
         } while ($reader->nodeType !== XMLReader::ELEMENT);
 
-        return match ($reader->localName) {
-            'ClinicalDocument' => self::fromTemplates(self::documentTemplates($reader)),
-            'ContinuityOfCareRecord' => self::Ccr,
-            default => null,
-        };
+        if ($reader->localName === 'ContinuityOfCareRecord') {
+            return [self::Ccr, []];
+        }
+        if ($reader->localName !== 'ClinicalDocument') {
+            return [null, []];
+        }
+        $templates = self::documentTemplates($reader);
+        return [self::fromTemplates($templates), $templates];
     }
 
     /**
