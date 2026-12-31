@@ -33,6 +33,7 @@ final class GeneratorUB04X12Test extends TestCase
     private const PAYER = 99990272;
     private const FACILITY = 99990372;
     private const PARTNER = 99990472;
+    private const SELECTED_PAYER = 99990572;
 
     protected function setUp(): void
     {
@@ -135,6 +136,54 @@ final class GeneratorUB04X12Test extends TestCase
     }
 
     /**
+     * Validate Only builds the UB-04 and the 837I for the payer selected in
+     * the Billing Manager, not the payer stored on the billing lines, and
+     * writes nothing.
+     */
+    public function testValidateOnlyUsesSelectedPayerAndWritesNothing(): void
+    {
+        // The billing lines name the primary payer; the biller selects the
+        // secondary one. No saved UB-04, so the form is generated.
+        QueryUtils::sqlStatementThrowException(
+            "INSERT INTO insurance_companies (id, name, cms_id, ins_type_code) VALUES (?, 'SELECTED PAYER', 'SP002', 2)",
+            [self::SELECTED_PAYER]
+        );
+        QueryUtils::sqlStatementThrowException(
+            "INSERT INTO insurance_data (pid, type, provider, policy_number, date, subscriber_relationship) " .
+            "VALUES (?, 'secondary', ?, 'SEL456', '2020-01-01', 'self')",
+            [self::PID, self::SELECTED_PAYER]
+        );
+
+        $claim = new BillingClaim(
+            self::PID . '-' . self::ENC,
+            ['partner' => self::PARTNER, 'payer' => 'S' . self::SELECTED_PAYER],
+            'validate'
+        );
+        $batch = new BillingClaimBatch('.txt', ['claims' => [$claim]]);
+        $generator = new GeneratorUB04X12('validate');
+        $generator->setLogger($this->createMock(BillingLogger::class));
+        (new ReflectionProperty(GeneratorUB04X12::class, 'batch'))->setValue($generator, $batch);
+        $generator->validateOnly($claim);
+
+        // UB-04 box 50a is the selected payer; the stored one is secondary.
+        $ub04id = (new ReflectionProperty(GeneratorUB04X12::class, 'ub04id'))->getValue($generator);
+        $this->assertIsArray($ub04id);
+        $this->assertSame('SELECTED PAYER', $ub04id[283] ?? null);
+        $this->assertSame('TEST PAYER', $ub04id[290] ?? null);
+
+        // Loop 2010BB names the selected payer and its payer id.
+        $this->assertStringContainsString("NM1*PR*2*SELECTED PAYER*****PI*SP002~", $batch->getBatContent());
+
+        // Validate Only saved no claim and left the billing lines untouched.
+        $claims = QueryUtils::fetchRecords('SELECT id FROM claims WHERE patient_id = ?', [self::PID]);
+        $this->assertSame([], $claims);
+        $lines = QueryUtils::fetchRecords('SELECT payer_id, billed FROM billing WHERE pid = ?', [self::PID]);
+        $this->assertCount(1, $lines);
+        $this->assertSame(self::PAYER, (int) $lines[0]['payer_id']);
+        $this->assertSame(0, (int) $lines[0]['billed']);
+    }
+
+    /**
      * @return array<string, array{?string, string, bool}>
      *
      * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
@@ -156,7 +205,7 @@ final class GeneratorUB04X12Test extends TestCase
         QueryUtils::sqlStatementThrowException('DELETE FROM form_encounter WHERE pid = ?', [self::PID]);
         QueryUtils::sqlStatementThrowException('DELETE FROM insurance_data WHERE pid = ?', [self::PID]);
         QueryUtils::sqlStatementThrowException('DELETE FROM patient_data WHERE pid = ?', [self::PID]);
-        QueryUtils::sqlStatementThrowException('DELETE FROM insurance_companies WHERE id = ?', [self::PAYER]);
+        QueryUtils::sqlStatementThrowException('DELETE FROM insurance_companies WHERE id IN (?, ?)', [self::PAYER, self::SELECTED_PAYER]);
         QueryUtils::sqlStatementThrowException('DELETE FROM facility WHERE id = ?', [self::FACILITY]);
         QueryUtils::sqlStatementThrowException('DELETE FROM x12_partners WHERE id = ?', [self::PARTNER]);
     }

@@ -170,14 +170,14 @@ function saveTemplate($encounter, $pid, $ub04id, $action = 'form'): void
     }
 }
 
-function buildTemplate(?string $pid = null, ?string $encounter = null, $htmlin = "", ?string $action = null, &$log = null)
+function buildTemplate(?string $pid = null, ?string $encounter = null, $htmlin = "", ?string $action = null, &$log = null, ?string $payerId = null)
 {
     global $srcdir, $isAuthorized;
 
     if (!$action) {
         $action = 'form';
     }
-    $ub04id = get_ub04_array($pid, $encounter, $log);
+    $ub04id = get_ub04_array($pid, $encounter, $log, $payerId);
 
     $ub04id = json_encode($ub04id);
 
@@ -262,7 +262,7 @@ function exist_ub04_claim($pid, $encounter, $flag = false)
     return false;
 }
 
-function get_ub04_array($pid, $encounter, &$log = "")
+function get_ub04_array($pid, $encounter, &$log = "", ?string $payerId = null)
 {
 
     $exist_ub04 = exist_ub04_claim($pid, $encounter);
@@ -272,7 +272,9 @@ function get_ub04_array($pid, $encounter, &$log = "")
     }
     $log .= "*** Generating UB04 Claim.";
     $today = time();
-    $claim = new Claim($pid, $encounter, false);
+    // Build for the payer selected in the Billing Manager when one is
+    // given, as the 837P path does; otherwise the billing lines' payer.
+    $claim = new Claim($pid, $encounter, false, $payerId);
 
     $ub04id = [];
     $ub04id[0] = [];

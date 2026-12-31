@@ -48,7 +48,8 @@ class GeneratorUB04X12 extends AbstractGenerator implements GeneratorInterface, 
                 $claim->getEncounter(),
                 $claim->getPartner(),
                 $log,
-                $this->ub04id
+                $this->ub04id,
+                payerId: $claim->getSelectedPayerId()
             )
         );
         $this->appendToLog($log);
@@ -70,13 +71,13 @@ class GeneratorUB04X12 extends AbstractGenerator implements GeneratorInterface, 
     public function validateOnly(BillingClaim $claim)
     {
         $this->printToScreen(xl("Successfully validated claim") . ": " . $claim->getId());
-        $this->ub04id = get_ub04_array($claim->getPid(), $claim->getEncounter());
+        $this->ub04id = get_ub04_array($claim->getPid(), $claim->getEncounter(), payerId: $claim->getSelectedPayerId());
         return $this->updateBatch($claim);
     }
 
     public function validateAndClear(BillingClaim $claim)
     {
-        $this->ub04id = get_ub04_array($claim->getPid(), $claim->getEncounter());
+        $this->ub04id = get_ub04_array($claim->getPid(), $claim->getEncounter(), payerId: $claim->getSelectedPayerId());
         $ub_save = json_encode($this->ub04id);
         $tmp = BillingUtilities::updateClaim(
             true,
