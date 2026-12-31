@@ -22,6 +22,7 @@ use OpenEMR\Common\Acl\AccessDeniedHelper;
 use OpenEMR\Common\Acl\AclMain;
 use OpenEMR\Common\CodeTypes\CodeTypeRegistry;
 use OpenEMR\Common\Csrf\CsrfUtils;
+use OpenEMR\Common\Database\QueryUtils;
 use OpenEMR\Common\Session\SessionWrapperFactory;
 use OpenEMR\Core\Header;
 use OpenEMR\Core\OEGlobalsBag;
@@ -72,7 +73,15 @@ $arr_show   = [
 $arr_titles = []; // will contain column headers
 
 // Query layout_options table to generate the $arr_show table.
-// Table key is the field ID.
+// Table key is the field ID. Only fields that are real patient_data
+// columns can be reported on: some DEM layout fields (for example
+// additional_addresses and related_persons) store their data in other
+// tables, and turning them into patient_data columns below would fail
+// SQL escaping validation.
+$patient_data_columns = array_flip(array_map(
+    static fn(string $column): string => strtolower($column),
+    QueryUtils::listTableFields('patient_data')
+));
 $lres = sqlStatement("SELECT field_id, title, data_type, list_id, description " .
   "FROM layout_options WHERE " .
   "form_id = 'DEM' AND uor > 0 AND field_id NOT LIKE 'em%' " .
@@ -80,7 +89,8 @@ $lres = sqlStatement("SELECT field_id, title, data_type, list_id, description " 
 while ($lrow = sqlFetchArray($lres)) {
     $fid = $lrow['field_id'];
     if (
-        in_array($fid, ['fname', 'mname', 'lname', 'additional_addresses'])
+        in_array($fid, ['fname', 'mname', 'lname']) ||
+        !isset($patient_data_columns[strtolower((string) $fid)])
     ) {
         continue;
     }
