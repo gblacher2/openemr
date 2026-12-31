@@ -1242,7 +1242,8 @@ function newInsuranceData(
     $effective_date = null,
     $accept_assignment = "TRUE",
     $policy_type = "",
-    $effective_date_end = null
+    $effective_date_end = null,
+    ?string $subscriber_street_line_2 = null
 ) {
 
     if (strlen((string) $type) <= 0) {
@@ -1276,6 +1277,7 @@ function newInsuranceData(
         `subscriber_ss` = ?,
         `subscriber_DOB` = ?,
         `subscriber_street` = ?,
+        `subscriber_street_line_2` = ?,
         `subscriber_postal_code` = ?,
         `subscriber_city` = ?,
         `subscriber_state` = ?,
@@ -1307,6 +1309,7 @@ function newInsuranceData(
             $subscriber_ss,
             $subscriber_DOB,
             $subscriber_street,
+            $subscriber_street_line_2,
             $subscriber_postal_code,
             $subscriber_city,
             $subscriber_state,
