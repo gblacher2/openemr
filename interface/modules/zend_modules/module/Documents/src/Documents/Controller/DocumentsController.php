@@ -35,11 +35,11 @@ class DocumentsController extends AbstractActionController
     protected $documentsTable;
     protected $listenerObject;
 
-    public function __construct(DocumentsTable $table)
+    public function __construct(DocumentsTable $table, ?UploadedDocumentStore $uploadStore = null)
     {
         $this->listenerObject = new Listener();
         $this->documentsTable = $table;
-        $this->uploadStore = new UploadedDocumentStore();
+        $this->uploadStore = $uploadStore ?? new UploadedDocumentStore();
     }
 
     public function getDocumentsTable()
@@ -117,17 +117,21 @@ class DocumentsController extends AbstractActionController
                 if ($encrypted_file == '1') {
                     $passwordCrypto = new PasswordBasedCrypto(KeyVersion::CURRENT);
                     try {
-                        $plaintext = $passwordCrypto->decrypt((string) $filetext, (string) $encryption_key);
+                        $filetext = $passwordCrypto->decrypt((string) $filetext, (string) $encryption_key);
                     } catch (\OpenEMR\Common\Crypto\CryptoGenException) {
-                        error_log("OpenEMR Error: Unable to decrypt a document since decryption failed.");
-                        $plaintext = "";
+                        // Storing the encrypted upload would import ciphertext, and
+                        // reporting the failure is what stops the caller from
+                        // importing other pending documents instead.
+                        fclose($tmpfile);
+                        $this->uploadStore->reject('the encrypted file could not be decrypted');
+                        continue;
                     }
                     fclose($tmpfile);
                     unlink($file['tmp_name']);
 
                     // Write new file contents
                     $tmpfile = fopen($file['tmp_name'], "w+");
-                    fwrite($tmpfile, $plaintext);
+                    fwrite($tmpfile, $filetext);
                     fclose($tmpfile);
                     $file['size'] = filesize($file['tmp_name']);
                 }
