@@ -470,7 +470,7 @@ class CarecoordinationController extends AbstractActionController
             // Together, so a failure doesn't leave the document with a patient whose chart got nothing.
             $approved = QueryUtils::inOuterTransaction(fn(): bool => $this->getCarecoordinationTable()->insertApprovedData($postData));
             if (!$approved) {
-                ServiceContainer::getLogger()->info('Clinical document not approved: another patient has it', [
+                ServiceContainer::getLogger()->info('Clinical document not approved: another patient has it, or the review is no longer pending', [
                     'document_id' => $verifiedDocId,
                 ]);
                 return $this->redirect()->toRoute('carecoordination', [

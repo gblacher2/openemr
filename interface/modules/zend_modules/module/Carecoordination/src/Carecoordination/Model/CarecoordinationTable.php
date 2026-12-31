@@ -1384,13 +1384,24 @@ class CarecoordinationTable
     }
 
     /**
-     * Saves what the reviewer approved to the patient's chart, unless another patient has the document.
-     * It gives the document to the patient first, so call it in a transaction.
+     * Saves what the reviewer approved to the patient's chart, unless another patient has the document
+     * or the review is no longer pending. It gives the document to the patient first, so call it in a
+     * transaction: the locking read below holds the audit row until the approval is saved, so a second
+     * approval of the same review (double-click, stale tab, two reviewers) then sees it is not pending
+     * and charts nothing again.
      *
-     * @return bool false if another patient has the document, and nothing was changed
+     * @return bool false if another patient has the document or the review is not pending, and nothing was changed
      */
     public function insertApprovedData($data): bool
     {
+        $approvalStatus = QueryUtils::fetchSingleValue(
+            'SELECT approval_status FROM audit_master WHERE id = ? FOR UPDATE',
+            'approval_status',
+            [self::toId($data['amid'] ?? null)]
+        );
+        if (self::toId($approvalStatus) !== 1) {
+            return false;
+        }
         if (!$this->giveDocumentToPatient(self::toId($data['document_id']), self::toId($data['pid']))) {
             return false;
         }

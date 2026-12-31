@@ -124,6 +124,21 @@ final class CarecoordinationApprovalTest extends TestCase
         $this->assertSame('Approved City', $this->city($this->pid));
     }
 
+    /** A stale review page resubmitted after approval must not chart the data a second time. */
+    #[Test]
+    public function doesNotChartTheSameReviewTwice(): void
+    {
+        $this->assertStringEndsWith('/carecoordination/upload', $this->approveFor($this->pid));
+        $this->assertSame('Approved City', $this->city($this->pid));
+        QueryUtils::sqlStatementThrowException('UPDATE patient_data SET city = ? WHERE pid = ?', ['Changed City', $this->pid]);
+
+        $location = $this->approveFor($this->pid);
+
+        $this->assertDocument(pid: $this->pid, status: 2);
+        $this->assertSame('Changed City', $this->city($this->pid));
+        $this->assertStringEndsWith('/carecoordination/upload?has_other_patient=1', $location);
+    }
+
     #[Test]
     public function doesNotChartADocumentThatAnotherPatientHas(): void
     {
