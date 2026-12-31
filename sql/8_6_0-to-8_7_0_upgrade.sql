@@ -671,3 +671,10 @@ INSERT INTO `globals` (`gl_name`, `gl_index`, `gl_value`)
 SELECT 'addrbook_require_npi', 0, '0' FROM DUAL
 WHERE EXISTS (SELECT 1 FROM `globals` WHERE `gl_name` = 'language_default');
 #EndIf
+
+-- v_database 613: the oeSignerRemote app row points at portal/sign/assets/signit.php,
+-- which no longer exists. Remove it only where the title is still the shipped path,
+-- so a site that customized the row keeps it.
+#IfRow3D list_options list_id apps option_id oeSignerRemote title ./../portal/sign/assets/signit.php
+DELETE FROM `list_options` WHERE `list_id` = 'apps' AND `option_id` = 'oeSignerRemote' AND `title` = './../portal/sign/assets/signit.php';
+#EndIf
