@@ -1019,23 +1019,15 @@ class PrescriptionService extends BaseService
      * (rather than `PatientDataRow`) so isolated tests can supply fixture rows
      * without having to satisfy every field of the underlying shape.
      *
-     * `PatientService::findByPid()` declares a non-null `PatientDataRow` return
-     * via `@var`, but under the hood it delegates to `QueryUtils::selectHelper()`
-     * with `limit => 1`, which returns `null` when there is no matching row.
-     * The `mixed` cast defeats PHPStan's docblock trust so we can honour the
-     * real runtime null and return null on unresolved pids.
-     *
      * @return array<string,mixed>|null
      */
     protected function findPatientByPid(int $pid): ?array
     {
         $patientService = new PatientService();
-        /** @var mixed $row */
         $row = $patientService->findByPid($pid);
-        if (!is_array($row) || $row === []) {
+        if ($row === null) {
             return null;
         }
-        /** @var array<string,mixed> $row */
         return $row;
     }
 

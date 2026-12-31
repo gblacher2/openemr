@@ -733,9 +733,8 @@ class BearerTokenAuthorizationStrategy implements IAuthorizationStrategy
         if (!is_numeric($pid) || (int) $pid <= 0) {
             return null;
         }
-        // PatientService::findByPid returns a PatientDataRow shape when the
-        // pid resolves; the pid guard above and getPidByUuid's own existence
-        // check make that the only path here.
+        // Null when the patient row vanished between the uuid lookup and
+        // here; callers treat that as not resolvable.
         return $patientService->findByPid((int) $pid);
     }
 

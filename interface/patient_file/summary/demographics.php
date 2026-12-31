@@ -121,7 +121,9 @@ if ($request->query->has('set_pid')) {
     setpid($setPid);
     $ptService = new PatientService();
     $newPatient = $ptService->findByPid($pid);
-    $ptService->touchRecentPatientList($newPatient);
+    if ($newPatient !== null) {
+        $ptService->touchRecentPatientList($newPatient);
+    }
     // Encounter forms show the session's encounter, so open the chart without the link's
     // encounter when the user lacks its sensitivity.
     if ($setEncounterId > 0 && (new EncounterSensitivityGuard())->mayOpen($setPid, $setEncounterId)) {

@@ -364,6 +364,10 @@ class OneTimeAuth
 
         $patientService = new PatientService();
         $patient = $patientService->findByPid($auth['pid']);
+        if ($patient === null) {
+            $this->systemLogger->error("Failed patient not found for one-time auth");
+            throw new OneTimeAuthException(xlt("Authentication Failed! Contact administrator."));
+        }
 
         // preserve session for target use
         $this->session->set('pid', $auth['pid']);

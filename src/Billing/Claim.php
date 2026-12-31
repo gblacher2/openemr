@@ -88,7 +88,7 @@ class Claim
             $this->procs[0]['payer_id'],
             $this->encounter['provider_id']
         );
-        $this->patient_data = (new PatientService())->findByPid($this->pid);
+        $this->patient_data = (new PatientService())->findByPid($this->pid) ?? [];
         $this->billing_options = $this->getMiscBillingOptions($this->pid, $this->encounter_id);
         $this->referrer = (new UserService())->getUser($this->getReferrerId());
         $this->billing_prov_id = (new UserService())->getUser($this->billing_options['provider_id'] ?? null);

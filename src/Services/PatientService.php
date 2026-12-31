@@ -250,7 +250,7 @@ class PatientService extends BaseService
         // Get the data before update to send to the event listener
         /** @var int $pid */
         $pid = $data['pid'];
-        $dataBeforeUpdate = $this->findByPid($pid);
+        $dataBeforeUpdate = $this->findByPid($pid) ?? [];
 
         // The `date` column is treated as an updated_date
         $data['date'] = date("Y-m-d H:i:s");
@@ -649,15 +649,18 @@ class PatientService extends BaseService
     }
 
     /**
-     * Given a pid, find the patient record
+     * Given a pid, find the patient record, or null when no patient has
+     * this pid.
      *
      * @param int $pid
-     * @return PatientDataRow
+     * @return ?PatientDataRow
      */
-    public function findByPid($pid)
+    public function findByPid($pid): ?array
     {
         $table = PatientService::TABLE_NAME;
-        /** @var PatientDataRow $patientRow */
+        // selectHelper() returns a generic ?array; the SELECT * row is a
+        // PatientDataRow when a patient matches, null when none does.
+        /** @var ?PatientDataRow $patientRow */
         $patientRow = self::selectHelper("SELECT * FROM `$table`", [
             'where' => 'WHERE pid = ?',
             'limit' => 1,

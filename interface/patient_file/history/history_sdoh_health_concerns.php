@@ -90,7 +90,7 @@ foreach ($assessmentConcerns as $healthConcern) {
 
 // Get patient name
 $patientService = new PatientService();
-$patient = $patientService->findByPid($pid);
+$patient = $patientService->findByPid($pid) ?? [];
 $patientName = ($patient['fname'] ?? '') . ' ' . ($patient['lname'] ?? '');
 
 // Handle form submission

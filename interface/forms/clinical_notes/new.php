@@ -111,7 +111,7 @@ $twig = new TwigContainer(dirname(__DIR__), OEGlobalsBag::getInstance()->getKern
 $t = $twig->getTwig();
 $viewArgs = [
     'clinical_notes_type' => $clinical_notes_type
-    ,'patientUuid' => UuidRegistry::uuidToString($patient['uuid'])
+    ,'patientUuid' => $patient !== null && $patient['uuid'] !== null && $patient['uuid'] !== '' ? UuidRegistry::uuidToString($patient['uuid']) : ''
     ,'clinical_notes_category' => $clinical_notes_category
     ,'oemrUiSettings' =>  [
         'heading_title' => xl('Clinical Notes Form'),
