@@ -1960,6 +1960,7 @@ class EncounterccdadispatchTable
         $results = '';
         $query = "SELECT prs.result AS result_value, prs.units, prs.range, prs.result_text as order_title, prs.result_code, prs.procedure_result_id,
         prs.result_text as result_desc, prs.procedure_result_id AS test_code, poc.procedure_code, poc.procedure_name, poc.diagnoses, po.date_ordered, prs.date AS result_time, prs.abnormal AS abnormal_flag,po.order_status AS order_status
+        , (SELECT pt.standard_code FROM procedure_type AS pt WHERE pt.lab_id = po.lab_id AND pt.procedure_code = poc.procedure_code AND pt.procedure_type = 'ord' ORDER BY pt.procedure_type_id LIMIT 1) AS standard_code
         , provider_id AS provenance_updated_by, prs.date AS result_date, pr.date_report AS report_date
         FROM procedure_order AS po
         JOIN procedure_order_code as poc on poc.procedure_order_id = po.procedure_order_id
@@ -1985,6 +1986,7 @@ class EncounterccdadispatchTable
             $results_list[$row['test_code']]['date_ordered'] = substr(str_replace("-", '', $row['date_ordered']), 0, 8);
             $results_list[$row['test_code']]['date_ordered_table'] = $row['date_ordered'];
             $results_list[$row['test_code']]['procedure_code'] = $row['procedure_code'];
+            $results_list[$row['test_code']]['standard_code'] = $row['standard_code'] ?? '';
             $results_list[$row['test_code']]['procedure_name'] = $row['procedure_name'];
             $results_list[$row['test_code']]['subtest'][$row['procedure_result_id']]['result_code'] = ($row['result_code'] ?: 0);
             $results_list[$row['test_code']]['subtest'][$row['procedure_result_id']]['result_desc'] = $row['result_desc'];
@@ -2023,6 +2025,7 @@ class EncounterccdadispatchTable
         <date_ordered_table>' . xmlEscape($row['date_ordered_table']) . '</date_ordered_table>
         <title>' . xmlEscape($row['order_title']) . '</title>
         <test_code>' . xmlEscape($row['procedure_code']) . '</test_code>
+        <standard_code>' . xmlEscape($row['standard_code'] ?? '') . '</standard_code>
         <test_name>' . xmlEscape($row['procedure_name']) . '</test_name>
         <order_status_table>' . xmlEscape($order_status_table) . '</order_status_table>
         <order_status>' . xmlEscape($order_status) . '</order_status>';

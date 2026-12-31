@@ -2809,7 +2809,21 @@ class InternalToCdaConverter
         $testCode = $this->xpathValue('test_code', $firstResult);
         $testName = $this->xpathValue('test_name', $firstResult);
         $code = $this->createElement('code');
-        $this->applyCodedOrNullFlavor($code, $testCode, $testName, '2.16.840.1.113883.6.1', 'LOINC');
+        // The organizer code must be a real LOINC: the order type's standard
+        // code when known, else an order code that is itself a LOINC, else
+        // (single-result group) that result's LOINC. A local order code is
+        // never labeled LOINC; it goes in originalText under nullFlavor.
+        $loinc = $this->loincCode($this->xpathValue('standard_code', $firstResult))
+            ?? $this->loincCode($testCode)
+            ?? $this->singleResultLoinc($results);
+        if ($loinc !== null) {
+            $this->applyCodedOrNullFlavor($code, $loinc, $testName, '2.16.840.1.113883.6.1', 'LOINC');
+        } elseif ($testCode !== '' && $testCode !== 'null_flavor') {
+            $code->setAttribute('nullFlavor', 'OTH');
+            $code->appendChild($this->createElement('originalText', $testCode));
+        } else {
+            $this->applyCodedOrNullFlavor($code, $testCode, $testName, '2.16.840.1.113883.6.1', 'LOINC');
+        }
         $organizer->appendChild($code);
 
         $this->appendStatusCode($organizer, ActStatus::Completed);
@@ -2832,6 +2846,38 @@ class InternalToCdaConverter
 
         $entry->appendChild($organizer);
         $section->appendChild($entry);
+    }
+
+    /**
+     * The LOINC in a recorded code, or null when it is not one. Accepts a
+     * bare LOINC (2345-7) and the type-prefixed form OpenEMR records in
+     * procedure_type.standard_code / procedure_code (LOINC:2345-7); a code
+     * prefixed with another system (CPT4:...) or a local code (ABC-123)
+     * is not a LOINC.
+     */
+    private function loincCode(string $raw): ?string
+    {
+        $raw = trim($raw);
+        if (preg_match('/^LOINC:(.+)$/i', $raw, $matches) === 1) {
+            $raw = trim($matches[1]);
+        } elseif (str_contains($raw, ':')) {
+            return null;
+        }
+        return preg_match('/^\d+-\d$/', $raw) === 1 ? $raw : null;
+    }
+
+    /**
+     * @param \DOMNodeList<\DOMElement> $results
+     */
+    private function singleResultLoinc(\DOMNodeList $results): ?string
+    {
+        $codes = [];
+        foreach ($results as $result) {
+            foreach ($this->xpath('subtest', $result) as $subtest) {
+                $codes[] = $this->xpathValue('result_code', $subtest);
+            }
+        }
+        return count($codes) === 1 ? $this->loincCode($codes[0]) : null;
     }
 
     private function appendResultComponent(DOMElement $organizer, DOMElement $subtest, string $dateOrdered, int $index): void

@@ -2096,6 +2096,105 @@ final class InternalToCdaConverterTest extends TestCase
     }
 
     /**
+     * The organizer code is the order type's standard LOINC when one is
+     * known, not the order's local procedure code labeled as LOINC.
+     */
+    public function testResultOrganizerUsesStandardLoincOverLocalOrderCode(): void
+    {
+        $input = <<<'XML'
+            <CCDA>
+                <results>
+                    <result>
+                        <extension>RES-1</extension>
+                        <test_code>ABC-123</test_code>
+                        <standard_code>LOINC:2345-7</standard_code>
+                        <test_name>Glucose</test_name>
+                        <subtest>
+                            <result_code>2345-7</result_code>
+                            <result_desc>Glucose</result_desc>
+                        </subtest>
+                    </result>
+                </results>
+            </CCDA>
+            XML;
+
+        $code = $this->singleElement($this->convertToXPath($input), '//hl7:organizer/hl7:code');
+        self::assertSame('2345-7', $code->getAttribute('code'));
+        self::assertSame('2.16.840.1.113883.6.1', $code->getAttribute('codeSystem'));
+        self::assertSame('LOINC', $code->getAttribute('codeSystemName'));
+        self::assertFalse($code->hasAttribute('nullFlavor'));
+    }
+
+    /**
+     * A local order code with no known LOINC is carried as originalText
+     * under nullFlavor, never labeled LOINC. Two results, so the
+     * single-result fallback does not apply.
+     */
+    public function testResultOrganizerLocalCodeIsNotLabeledLoinc(): void
+    {
+        $input = <<<'XML'
+            <CCDA>
+                <results>
+                    <result>
+                        <extension>RES-1</extension>
+                        <test_code>ABC-123</test_code>
+                        <test_name>Local Panel</test_name>
+                        <subtest>
+                            <result_code>2345-7</result_code>
+                            <result_desc>Glucose</result_desc>
+                        </subtest>
+                        <subtest>
+                            <result_code>2339-0</result_code>
+                            <result_desc>Glucose, blood</result_desc>
+                        </subtest>
+                    </result>
+                </results>
+            </CCDA>
+            XML;
+
+        $code = $this->singleElement($this->convertToXPath($input), '//hl7:organizer/hl7:code');
+        self::assertSame('OTH', $code->getAttribute('nullFlavor'));
+        self::assertFalse($code->hasAttribute('code'), 'Local code must not be emitted as a LOINC code');
+        self::assertFalse($code->hasAttribute('codeSystem'));
+        self::assertFalse($code->hasAttribute('codeSystemName'));
+        $originalText = $code->firstElementChild;
+        self::assertInstanceOf(\DOMElement::class, $originalText);
+        self::assertSame('originalText', $originalText->localName);
+        self::assertSame('ABC-123', $originalText->textContent);
+    }
+
+    /**
+     * With a single result and no standard code, the organizer takes that
+     * result's LOINC; an order code written as LOINC:<code> is unwrapped.
+     */
+    public function testResultOrganizerSingleResultAndPrefixedLoinc(): void
+    {
+        $single = <<<'XML'
+            <CCDA>
+                <results>
+                    <result>
+                        <extension>RES-1</extension>
+                        <test_code>ABC-123</test_code>
+                        <test_name>Glucose</test_name>
+                        <subtest>
+                            <result_code>2345-7</result_code>
+                            <result_desc>Glucose</result_desc>
+                        </subtest>
+                    </result>
+                </results>
+            </CCDA>
+            XML;
+        $code = $this->singleElement($this->convertToXPath($single), '//hl7:organizer/hl7:code');
+        self::assertSame('2345-7', $code->getAttribute('code'));
+        self::assertSame('LOINC', $code->getAttribute('codeSystemName'));
+
+        $prefixed = str_replace('<test_code>ABC-123</test_code>', '<test_code>LOINC:24323-8</test_code>', $single);
+        $code = $this->singleElement($this->convertToXPath($prefixed), '//hl7:organizer/hl7:code');
+        self::assertSame('24323-8', $code->getAttribute('code'));
+        self::assertSame('LOINC', $code->getAttribute('codeSystemName'));
+    }
+
+    /**
      * @return array<string, array{string, ?string}>
      *
      * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
