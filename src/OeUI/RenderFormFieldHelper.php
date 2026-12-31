@@ -59,4 +59,26 @@ class RenderFormFieldHelper
         // We don't check for $option === HIDE_ALL as the default return value of this form is false
         return $mode === self::FORM_STATE_EDIT && $option === self::SHOW_ON_EDIT_ONLY;
     }
+
+    /**
+     * Resolve the value to save for a field the user could not fill in.
+     *
+     * When a field is hidden for the given form state, the client-side
+     * validator blanks it before submit, so an empty posted value carries
+     * no user intent. In that case the configured default applies instead.
+     * A visible field, or any non-empty posted value, is left untouched so
+     * validation can still reject a genuinely missing required value.
+     *
+     * @param string $option The display condition for the field
+     * @param string $mode The current state of the form field
+     * @param string $postedValue The value submitted for the field
+     * @param string $defaultValue The configured default for the field
+     */
+    public static function resolveHiddenFieldValue(string $option, string $mode, string $postedValue, string $defaultValue): string
+    {
+        if ($postedValue === '' && !self::shouldDisplayFormField($option, $mode)) {
+            return $defaultValue;
+        }
+        return $postedValue;
+    }
 }

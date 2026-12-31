@@ -27,6 +27,7 @@ use OpenEMR\Common\Session\PatientSessionUtil;
 use OpenEMR\Common\Session\SessionWrapperFactory;
 use OpenEMR\Common\Uuid\UuidRegistry;
 use OpenEMR\Core\OEGlobalsBag;
+use OpenEMR\OeUI\RenderFormFieldHelper;
 use OpenEMR\Services\CodeTypesService;
 use OpenEMR\Services\EncounterService;
 use OpenEMR\Services\FacilityService;
@@ -78,6 +79,20 @@ $facility_id = $_POST['facility_id'] ?? null;
 $billing_facility = $_POST['billing_facility'] ?? '';
 $reason = $_POST['reason'] ?? null;
 $mode = $_POST['mode'] ?? null;
+if ($mode == 'new' && is_string($pc_catid)) {
+    // When Visit Category is hidden on the new form, the client-side
+    // validator blanks the select before submit, so fall back to the
+    // configured default category instead of failing the required
+    // pc_catid check on insert. An unset default falls back to the
+    // select's "_blank" placeholder, as an unselected visible field posts.
+    $defaultVisitCategory = OEGlobalsBag::getInstance()->getString('default_visit_category');
+    $pc_catid = RenderFormFieldHelper::resolveHiddenFieldValue(
+        OEGlobalsBag::getInstance()->getString('enc_enable_visit_category'),
+        RenderFormFieldHelper::FORM_STATE_NEW,
+        $pc_catid,
+        $defaultVisitCategory !== '' ? $defaultVisitCategory : '_blank'
+    );
+}
 $referral_source = $_POST['form_referral_source'] ?? null;
 $class_code = $_POST['class_code'] ?? '';
 $pos_code = (empty($_POST['pos_code'])) ? $defaultPosCode : $_POST['pos_code'];
