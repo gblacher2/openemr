@@ -595,9 +595,21 @@ function normal_generate_receipt($patient_id, $encounter = 0): void
 
     $alertmsg = ''; // anything here pops up in an alert box
 
+    // form_encounter.invoice_refno is varchar(31) and MySQL runs in non-strict
+    // mode, so an over-long invoice reference number would be silently
+    // truncated on save. Reject it before any payment is posted. mb_strlen
+    // because varchar(31) counts characters, not bytes.
+    if (
+        !empty($_POST['form_save'])
+        && isset($_POST['form_irnumber'])
+        && mb_strlen(trim((string) $_POST['form_irnumber'])) > 31
+    ) {
+        $alertmsg = xl('Invoice Reference Number must be at most 31 characters. Nothing was saved.');
+    }
+
     // If the Save button was clicked...
     //
-    if (!empty($_POST['form_save'])) {
+    if (!empty($_POST['form_save']) && !$alertmsg) {
         CsrfUtils::checkCsrfInput(INPUT_POST, dieOnFail: true);
 
         // Amount Paid is a plain amount: digits with an optional decimal part of at most two digits and at most
@@ -1276,6 +1288,9 @@ function normal_generate_receipt($patient_id, $encounter = 0): void
         <script>
             computeTotals();
                 <?php
+                if ($alertmsg) {
+                    echo "alert(" . js_escape($alertmsg) . ");\n";
+                }
                 if ($gcac_related_visit && !$gcac_service_provided) {
                     // Skip this warning if the GCAC visit form is not allowed.
                     $grow = sqlQuery("SELECT COUNT(*) AS count FROM layout_group_properties " .
