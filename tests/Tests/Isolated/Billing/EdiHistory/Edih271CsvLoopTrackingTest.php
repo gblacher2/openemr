@@ -88,9 +88,22 @@ final class Edih271CsvLoopTrackingTest extends TestCase
         $result = edih_271_csv_data($x12);
 
         self::assertArrayHasKey('000000001', $result);
-        self::assertCount(1, $result['000000001']['claim']);
+        $envelope = $result['000000001'];
+        self::assertIsArray($envelope);
+        self::assertArrayHasKey('claim', $envelope);
+        $claims = $envelope['claim'];
+        self::assertIsArray($claims);
+        self::assertCount(1, $claims);
+        $claim = $claims[0] ?? null;
+        self::assertIsArray($claim);
 
-        return $result['000000001']['claim'][0];
+        $row = [];
+        foreach ($claim as $key => $value) {
+            self::assertIsString($key);
+            $row[$key] = $value;
+        }
+
+        return $row;
     }
 
     public function testTrnOutsideSubscriberLoopDoesNotSetTraceOrCorruptLaterSegments(): void
