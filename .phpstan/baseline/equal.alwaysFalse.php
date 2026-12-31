@@ -72,21 +72,6 @@ $ignoreErrors[] = [
     'path' => __DIR__ . '/../../library/clinical_rules.php',
 ];
 $ignoreErrors[] = [
-    'message' => '#^Loose comparison using \\=\\= between 0\\|\'0\'\\|\'2000A\'\\|\'2000B\'\\|\'2000C\'\\|\'2000D\' and \'2100D\' will always evaluate to false\\.$#',
-    'count' => 2,
-    'path' => __DIR__ . '/../../library/edihistory/edih_csv_parse.php',
-];
-$ignoreErrors[] = [
-    'message' => '#^Loose comparison using \\=\\= between 0\\|\'0\'\\|\'2000A\'\\|\'2000B\'\\|\'2000C\'\\|\'2000D\' and \'2110C\' will always evaluate to false\\.$#',
-    'count' => 2,
-    'path' => __DIR__ . '/../../library/edihistory/edih_csv_parse.php',
-];
-$ignoreErrors[] = [
-    'message' => '#^Loose comparison using \\=\\= between 0\\|\'0\'\\|\'2000A\'\\|\'2000B\'\\|\'2000C\'\\|\'2000D\' and \'2110D\' will always evaluate to false\\.$#',
-    'count' => 2,
-    'path' => __DIR__ . '/../../library/edihistory/edih_csv_parse.php',
-];
-$ignoreErrors[] = [
     'message' => '#^Loose comparison using \\=\\= between non\\-falsy\\-string and null will always evaluate to false\\.$#',
     'count' => 1,
     'path' => __DIR__ . '/../../library/edihistory/edih_io.php',

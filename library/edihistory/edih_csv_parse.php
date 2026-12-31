@@ -1412,7 +1412,7 @@ function edih_271_csv_data($obj270): array
 
                 //  overridden by REF*EJ*  (not)
                 if (strncmp((string) $seg, 'TRN' . $de, 4) === 0) {
-                    if ($loopid = '2000C' || $loopid == '2000D') {
+                    if ($loopid == '2000C' || $loopid == '2000D') {
                         $sar = explode($de, (string) $seg);
                         $ret_ar[$icn]['claim'][$cdx]['Trace'] = $sar[2];    //$ptacct = $sar[2];
                     }
@@ -1470,18 +1470,10 @@ function edih_271_csv_data($obj270): array
                 if (strncmp((string) $seg, 'DTP' . $de, 4) === 0) {
                     $sar = explode($de, (string) $seg);
                     $dtp03 = (isset($sar[2]) && $sar[2] == 'D8') ? $sar[3] : substr($sar[3], 0, 8);
-                    if ($isrsp) {
-                        if ($loopid == '2100C' || $loopid == '2110C') {
-                            $ret_ar[$icn]['claim'][$cdx]['RspDate'] = $dtp03;
-                        } elseif ($loopid == '2100D' || $loopid == '2110D') {
-                            $ret_ar[$icn]['claim'][$cdx]['RspDate'] = $dtp03;
-                        }
-                    } else {
-                        if ($loopid == '2100C' || $loopid == '2110C') {
-                            $ret_ar[$icn]['claim'][$cdx]['ReqDate'] = $dtp03;
-                        } elseif ($loopid == '2100D' || $loopid == '2110D') {
-                            $ret_ar[$icn]['claim'][$cdx]['ReqDate'] = $dtp03;
-                        }
+                    // $loopid tracks the HL level (2000A-D); the 2100/2110
+                    // subscriber/dependent loops live inside 2000C/2000D.
+                    if ($loopid == '2000C' || $loopid == '2000D') {
+                        $ret_ar[$icn]['claim'][$cdx][$isrsp ? 'RspDate' : 'ReqDate'] = $dtp03;
                     }
 
                     //
