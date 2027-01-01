@@ -32,6 +32,8 @@ class FaxStatus
     public int $Result;
     public $Message;
     public $FaxImage;
+    /** @var mixed */
+    public $RemoteId;
 
     public function __construct()
     {

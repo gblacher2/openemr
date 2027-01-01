@@ -43,6 +43,11 @@ class EtherFaxActions extends AppDispatch implements FaxChannelInterface, FaxDoc
     private const FORWARD_POLL_ATTEMPTS = 3;
     private const FORWARD_POLL_SECONDS = 5;
 
+    // Sent faxes still in progress refreshed per list load, oldest first.
+    // Each status request can take up to EtherFaxClient::DEFAULT_TIMEOUT
+    // seconds, so the cap bounds how long loading the list can block.
+    private const SENT_STATUS_POLL_LIMIT = 10;
+
     public static $timeZone;
     protected string $baseDir = '';
     protected $credentials;
@@ -485,6 +490,11 @@ class EtherFaxActions extends AppDispatch implements FaxChannelInterface, FaxDoc
                 $formattedDate = date('M j, Y g:i:sa T', $faxDate);
             }
             $transactionType = $this->getTransactionTypeWord($transaction);
+            if ($transaction === 1) {
+                // The sent list's Status column shows the fax's result, so a
+                // failed fax does not read the same as a delivered one.
+                $transactionType = FaxResult::fromApi($faxDetails->FaxResult ?? null)?->label() ?? $transactionType;
+            }
 
             $recognizeResult = $faxDetails->AnalyzeFormResult->AnalyzeResult->DocumentResults ?? [];
             $form = $this->generateFaxForm($id, $recognizeResult);
@@ -844,7 +854,13 @@ SQL;
     }
 
     /**
+     * The queued faxes in the date range, received and sent. A sent fax
+     * still recorded as in progress gets its result refreshed from
+     * EtherFax (see refreshSentFaxStatus()), so the sent list shows the
+     * outcome instead of InProgress forever.
+     *
      * @param bool $pollForNew
+     * @return list<\stdClass>
      */
     public function fetchFaxQueue($start, $end, $pollForNew = false): array
     {
@@ -853,10 +869,13 @@ SQL;
         }
 
         $rows = [];
+        $refreshable = [];
 
         $sql = <<< 'QUERY'
             SELECT
                 `id`,
+                `direction`,
+                `job_id`,
                 CASE
                     WHEN JSON_VALID(`details_json`)
                         THEN JSON_REMOVE(`details_json`, '$.FaxImage')
@@ -871,15 +890,115 @@ SQL;
         $result = sqlStatement($sql, [$start, $end]);
         while ($row = sqlFetchArray($result)) {
             $detail = json_decode((string)$row['details_json']);
-            if (json_last_error()) {
+            if (!$detail instanceof \stdClass) {
                 continue;
             }
 
             $detail->RecordId = $row['id'];
             $rows[] = $detail;
+
+            $jobId = $row['job_id'] ?? null;
+            $recordId = $row['id'] ?? null;
+            if (
+                ($row['direction'] ?? null) === 'outbound'
+                && is_string($jobId)
+                && $jobId !== ''
+                && (is_int($recordId) || (is_string($recordId) && ctype_digit($recordId)))
+                && FaxResult::fromApi($detail->FaxResult ?? null) === FaxResult::IN_PROGRESS
+            ) {
+                $refreshable[] = [
+                    'detail' => $detail,
+                    'recordId' => (int)$recordId,
+                    'jobId' => $jobId,
+                    'receiveDate' => is_string($row['receive_date'] ?? null) ? $row['receive_date'] : '',
+                ];
+            }
+        }
+
+        // Oldest first, so the faxes waiting longest finish first when
+        // more are in progress than one list load refreshes.
+        usort(
+            $refreshable,
+            static fn(array $a, array $b): int => [$a['receiveDate'], $a['recordId']] <=> [$b['receiveDate'], $b['recordId']]
+        );
+        foreach (array_slice($refreshable, 0, self::SENT_STATUS_POLL_LIMIT) as $sent) {
+            $this->refreshSentFaxStatus($sent['detail'], $sent['recordId'], $sent['jobId']);
         }
 
         return $rows;
+    }
+
+    /**
+     * Refresh one sent fax still recorded as in progress: ask EtherFax for
+     * its status, update the object the list renders, and store the result
+     * so later loads show it without asking again. A status that cannot be
+     * read, or carries a result this module does not know, leaves the row
+     * as it is for the next load to retry.
+     *
+     * The stored details are patched with JSON_SET rather than rewritten
+     * from $detail: fetchFaxQueue() read them with FaxImage removed, so
+     * rewriting would drop the sent fax's image.
+     */
+    private function refreshSentFaxStatus(\stdClass $detail, int $recordId, string $jobId): void
+    {
+        $status = $this->client->getFaxStatus($jobId);
+        if (!$status instanceof FaxStatus) {
+            return;
+        }
+        $result = FaxResult::fromApi($status->FaxResult);
+        if ($result === null) {
+            return;
+        }
+
+        $completedOn = is_string($status->CompletedOn) ? $status->CompletedOn : '';
+        $pagesDelivered = is_int($status->PagesDelivered)
+            ? $status->PagesDelivered
+            : (is_string($status->PagesDelivered) && ctype_digit($status->PagesDelivered) ? (int)$status->PagesDelivered : 0);
+        $remoteId = is_string($status->RemoteId) && $status->RemoteId !== ''
+            ? $status->RemoteId
+            : (is_string($detail->RemoteId ?? null) ? $detail->RemoteId : '');
+
+        $changed = FaxResult::fromApi($detail->FaxResult ?? null) !== $result
+            || ($detail->FaxResultText ?? null) !== $result->label()
+            || ($detail->CompletedOn ?? null) !== $completedOn
+            || ($detail->PagesDelivered ?? null) !== $pagesDelivered
+            || ($detail->RemoteId ?? null) !== $remoteId;
+        if (!$changed) {
+            return;
+        }
+
+        $detail->FaxResult = $result->value;
+        $detail->FaxResultText = $result->label();
+        $detail->CompletedOn = $completedOn;
+        $detail->PagesDelivered = $pagesDelivered;
+        $detail->RemoteId = $remoteId;
+
+        try {
+            QueryUtils::sqlStatementThrowException(
+                <<<'SQL'
+                    UPDATE `oe_faxsms_queue`
+                    SET `details_json` = JSON_SET(
+                        `details_json`,
+                        '$.FaxResult', CAST(? AS JSON),
+                        '$.FaxResultText', ?,
+                        '$.CompletedOn', ?,
+                        '$.PagesDelivered', CAST(? AS JSON),
+                        '$.RemoteId', ?
+                    )
+                    WHERE `id` = ?
+                      AND `direction` = 'outbound'
+                      AND JSON_VALID(`details_json`)
+                    SQL,
+                [$result->value, $result->label(), $completedOn, $pagesDelivered, $remoteId, $recordId]
+            );
+        } catch (SqlQueryException | DBALException $e) {
+            // The list still shows the refreshed result; the next load
+            // asks EtherFax again and retries storing it.
+            ServiceContainer::getLogger()->error(
+                'EtherFaxActions: failed to store refreshed sent fax status',
+                ['jobId' => $jobId, 'exception' => $e]
+            );
+        }
     }
 
     public function fetchFaxFromQueue($jobId, $id = null): mixed
